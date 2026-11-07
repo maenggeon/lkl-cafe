@@ -1,0 +1,63 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: roastery-db
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpw}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-roastery}
+      MYSQL_USER: ${MYSQL_USER:-roastery}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-roasterypw}
+      NL2SQL_DB_PASSWORD: ${NL2SQL_DB_PASSWORD:-nl2sqlpw}
+      NL2SQL_DB_USER: ${NL2SQL_DB_USER:-nl2sql_ro}
+      TZ: Asia/Seoul
+    ports:
+      - "${DB_PORT:-3307}:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    container_name: roastery-backend
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${MYSQL_DATABASE:-roastery}
+      DB_USER: ${MYSQL_USER:-roastery}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-roasterypw}
+      # NL2SQL 전용 뷰 읽기 계정 (db/init/04_nl2sql_user.sh)
+      NL2SQL_DB_USER: ${NL2SQL_DB_USER:-nl2sql_ro}
+      NL2SQL_DB_PASSWORD: ${NL2SQL_DB_PASSWORD:-nl2sqlpw}
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      TZ: Asia/Seoul
+    ports:
+      - "${BACKEND_PORT:-5000}:5000"
+    volumes:
+      - ./backend:/app          # 코드 수정 시 gunicorn --reload 로 자동 반영
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: roastery-frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    volumes:
+      - ./frontend/public:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+
+volumes:
+  db_data:

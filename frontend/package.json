@@ -1,0 +1,6 @@
+{
+  "name": "lkl-cafe-frontend-checks",
+  "private": true,
+  "scripts": {"test:e2e": "node tests/e2e.cjs"},
+  "devDependencies": {"playwright": "1.62.1"}
+}
