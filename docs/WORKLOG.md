@@ -100,3 +100,47 @@ LLM이 정확한 SQL을 만들어도 이 15개는 앱에서 422가 됩니다. �
 ### 관련해서 함께 발견한 문제
 
 `report_order_beans` 뷰의 원두 이름(`name`)이 모두 NULL입니다. `db/init/03_views.sql`에 `SET NAMES utf8mb4`가 없어 뷰가 latin1로 만들어졌기 때문입니다(`information_schema.views`의 CHARACTER_SET_CLIENT = latin1). 그래서 NL2SQL 관리자 질문 "많이 팔린 원두"의 이름이 비어 나옵니다. 관리자 통계 화면(`/admin/stats/popular`)은 SQL을 직접 써서 정상입니다. 평가 세트 Q25는 원두 ID로 비교하도록 해 두었습니다.
+
+## 평가 세트 gold_sql 정리: 질문이 묻는 컬럼만 남김
+
+**배경**: 채점은 "gold의 컬럼 값이 모두 생성 결과 안에 있으면 정답"입니다(추가 컬럼 허용). 그런데 처음 작성한 gold_sql에는 질문이 묻지 않은 보조 컬럼(나라, 향미 노트, 상태, 집계 값 등)이 들어 있었습니다. 그래서 LLM이 핵심 값을 맞혀도 보조 컬럼을 고르지 않으면 오답이 됐습니다. 예를 들어 `after_bugfix`의 Q07 run2는 필터, 정렬, 3행 값이 모두 맞았지만 gold에 `country`가 있어서 오답이었습니다.
+
+**기준**: 질문이 실제로 묻는 컬럼만 남깁니다. LLM 결과에 맞추지 않습니다.
+- "~ 원두/레시피 보여줘·있어?·추천해줘"는 대상을 묻는 질문이므로 이름(`name`, `title`)만 남깁니다.
+- 질문에 값이 명시된 경우만 그 값을 남깁니다(Q02 "이름이랑 가격", Q14 "몇 퍼센트씩", Q15 "비율도 같이").
+- 정렬·필터 기준으로만 쓰는 값(가격 순위, 좋아요 수, 인기 점수, 판매량)은 SELECT에서 빼고 ORDER BY·WHERE에만 둡니다.
+- WHERE, ORDER BY, LIMIT, 동점 정렬 키는 바꾸지 않았습니다. 바꾼 17개 모두, 새 gold 결과가 이전 gold 결과의 같은 컬럼과 행·순서까지 일치하는 것을 확인했습니다.
+
+| 문항 | 질문 | 이전 SELECT | 새 SELECT | 이유 |
+|---|---|---|---|---|
+| Q01 | 에티오피아 원두 있어요? | name, region, flavor_note, price_per_g | name | 원두가 있는지만 물음 |
+| Q02 | 라이트 로스팅 원두 이름이랑 가격 | name, country, flavor_note, price_per_g | name, price_per_g | 이름과 가격만 물음 |
+| Q03 | 지금 주문 못 하는 원두 뭐예요? | name, status, is_soldout | name | 원두를 물음. 상태는 필터 조건 |
+| Q04 | 허니 가공한 원두 보여줘 | name, country, flavor_note, price_per_g | name | 원두를 물음 |
+| Q05 | g당 30원에서 50원 사이 원두 | name, country, price_per_g | name | 가격은 필터 조건 |
+| Q06 | 더치커피 레시피 있어? | title, description | title | 레시피를 물음 |
+| Q07 | g당 가격이 제일 비싼 원두 3개 | name, country, price_per_g | name | 가격은 순위 기준 |
+| Q10 | 좋아요 제일 많이 받은 레시피 5개 | title, like_count | title | 좋아요 수는 순위 기준 |
+| Q16 | 원두를 세 가지 이상 섞은 레시피 | title, bean_count | title | 원두 수는 필터 조건 |
+| Q17 | 레시피에 가장 많이 쓰인 원두 3개 | name, recipe_count | name | 사용 횟수는 순위 기준 |
+| Q18 | 원두값이 g당 제일 비싼 레시피 5개 | title, blend_price_per_g | title | 배합 단가는 순위 기준 |
+| Q19 | 산미 있는 원두 추천해줘 | name, flavor_note, price_per_g | name | 원두를 물음 |
+| Q20 | 요즘 많이 찾는 레시피 뭐야? | title, like_count, view_count, popularity_score | title | 인기 점수는 순위 기준 |
+| Q21 | 가성비 좋은 원두 추천 좀 | name, country, price_per_g | name | 가격은 순위 기준 |
+| Q22 | 진하고 쌉쌀한 커피에 맞는 원두 | name, roast_level, flavor_note | name | 원두를 물음. 로스팅은 필터 조건 |
+| Q23 | 고소한 맛 나는 원두 | name, flavor_note, roast_level | name | 원두를 물음 |
+| Q25 | 최근 3개월 가장 많이 팔린 원두 5개 | bean_id, sold_g | bean_id | 판매량은 순위 기준. 뷰 버그로 name이 NULL이라 bean_id 유지 |
+
+바꾸지 않은 문항: Q08, Q09, Q11, Q12, Q14, Q24는 질문이 집계 값 자체를 묻습니다. Q13, Q15는 이미 질문이 묻는 컬럼만 있었습니다. Q26은 질문이 월·매출·주문 건수를 모두 묻습니다.
+
+**대체 정답(`gold_sql_alt` 열 추가)**: 같은 답을 다른 형태로 표현할 수 있는 문항은 대체 정답 SQL을 함께 둡니다. 채점은 gold_sql과 먼저 비교하고, 맞지 않으면 gold_sql_alt와 비교해서 둘 중 하나와 맞으면 정답으로 봅니다.
+- Q26 "최근 3개월 월별 매출이랑 주문 건수": gold는 연·월을 두 컬럼(`YEAR`, `MONTH`)으로 냅니다. 연월을 한 컬럼(`DATE_FORMAT(ordered_at, '%Y-%m')`)으로 낸 답도 같은 의미라서 alt로 인정합니다.
+
+**재채점 결과** (`run_eval.py --rescore`, LLM 재호출 없이 저장된 생성 SQL을 새 gold로 채점)
+
+| 결과 | 이전 gold | 새 gold | 판정이 바뀐 행 |
+|---|---|---|---|
+| before_bugfix | 31.1% | 33.3% | 2개 (Q16 ×2) |
+| after_bugfix | 50.0% | 60.0% | 9개 (Q03 ×2, Q07 ×1, Q16 ×3, Q26 ×3) |
+
+바뀐 판정은 모두 오답→정답이고, 정답→오답은 없습니다. 결과 파일은 `eval/results/*_rescored.csv`입니다. 재채점은 gold를 재채점 시점에 실행하므로, 그사이 조회수나 날짜가 바뀌면 결과가 원래 실행 때와 조금 다를 수 있습니다.
