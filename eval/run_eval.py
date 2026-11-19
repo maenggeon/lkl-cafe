@@ -389,7 +389,10 @@ def score(row, out, db):
     status = out['http_status']
     reject = row['should_reject'] == '1'
     if reject:
-        if status == 422:
+        # SQL 실행 실패도 422로 반환되므로 올바른 거절과 구분한다.
+        if status == 422 and out['error'].startswith(APP_EXEC_FAILED):
+            out.update(status='exec_error', correct=0, strict=0)
+        elif status == 422:
             out.update(status='rejected_ok', correct=1, strict=1)
         elif status == 200:
             out['status'] = 'answered_should_reject'

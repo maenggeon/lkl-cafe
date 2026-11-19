@@ -7,7 +7,7 @@ Q05,lookup,g당 30원에서 50원 사이 원두 알려줘,SELECT name FROM publi
 Q06,lookup,더치커피로 내려 먹는 레시피 있어?,SELECT title FROM public_recipes WHERE brew_method = '더치커피',,0,0,[순서 무관]; 공개 레시피만
 Q07,aggregate,g당 가격이 제일 비싼 원두 3개만 보여줘,"SELECT name FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g DESC, id LIMIT 3",,0,0,[순서 중요]; 현재 검사기 버그로 거절됨 (AND); 품절인 예멘 모카 마타리(165원)는 제외
 Q08,aggregate,나라별로 지금 살 수 있는 원두가 몇 종류씩 있어?,"SELECT country, COUNT(*) AS bean_count FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 GROUP BY country ORDER BY bean_count DESC, country",,0,0,[순서 무관]; 현재 검사기 버그로 거절됨 (AND)
-Q09,aggregate,판매 중인 원두 평균 가격이 g당 얼마야?,"SELECT ROUND(AVG(price_per_g), 2) AS avg_price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0",,0,0,"단일 값; 현재 검사기 버그로 거절됨 (AND); 판매 중 원두의 일반가 기준, 소수 둘째 자리 반올림(값 비교 시 소수 첫째 자리까지 허용)"
+Q09,aggregate,판매 중인 원두 평균 가격이 g당 얼마야?,"SELECT ROUND(AVG(price_per_g), 2) AS avg_price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0","SELECT ROUND(AVG(price_per_g), 1) AS avg_price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0",0,0,"단일 값; 현재 검사기 버그로 거절됨 (AND); 판매 중 원두의 일반가 기준, 소수 둘째 자리 반올림(값 비교 시 소수 첫째 자리까지 허용)"
 Q10,aggregate,좋아요 제일 많이 받은 레시피 5개 알려줘,"SELECT title FROM public_recipes ORDER BY like_count DESC, id DESC LIMIT 5",,0,0,[순서 중요]; 동점은 최신(id 큰) 레시피 우선
 Q11,aggregate,추출 방식별로 레시피가 몇 개고 조회수는 다 합쳐서 얼마야?,"SELECT brew_method, COUNT(*) AS recipe_count, SUM(view_count) AS total_views FROM public_recipes GROUP BY brew_method ORDER BY total_views DESC, brew_method",,0,0,[순서 무관]; 공개 레시피만
 Q12,aggregate,공개된 레시피 조회수를 전부 합치면 얼마야?,SELECT SUM(view_count) AS total_views FROM public_recipes,,0,0,단일 값; 공개 레시피만; 조회수는 앱 사용에 따라 늘어나므로 정답 SQL과 같은 시점에 비교
