@@ -26,7 +26,7 @@ FUNCTIONS = {'COUNT','SUM','AVG','MIN','MAX','ROUND','ABS','COALESCE','IF','NULL
              'DATE','DATE_FORMAT','YEAR','MONTH','DAY','DAY_OF_MONTH','CURRENT_DATE','CURRENT_TIMESTAMP',
              'CURDATE','NOW','DATE_ADD','DATE_SUB','TIMESTAMP_TRUNC','DATE_TRUNC','EXTRACT',
              'LOWER','UPPER','CONCAT','CONCAT_WS','LENGTH','CHAR_LENGTH','GREATEST','LEAST',
-             'TIME_TO_STR','TS_OR_DS_TO_DATE','STR_TO_DATE','DATE_DIFF','DATEDIFF'}
+             'TIME_TO_STR','TS_OR_DS_TO_DATE','STR_TO_DATE','DATE_DIFF','DATEDIFF','TS_OR_DS_TO_TIMESTAMP'}
 
 
 def validate_sql(sql, admin=False):
@@ -49,6 +49,8 @@ def validate_sql(sql, admin=False):
     if not tables or len(tables)>6 or any(t.db or t.catalog or t.name.lower() not in allowed for t in tables):
         raise APIError('허용된 조회 뷰만 사용할 수 있습니다.',422)
     for func in tree.find_all(exp.Func):
+        if isinstance(func, (exp.Connector, exp.Case)):
+            continue
         name = func.name.upper() if isinstance(func,exp.Anonymous) else func.sql_name().upper()
         if name not in FUNCTIONS:
             raise APIError('허용되지 않는 SQL 함수입니다.',422)
@@ -81,7 +83,7 @@ def generate_sql(question, admin):
     payload = {'model':c['LLM_MODEL'],'messages':[{'role':'system','content':prompt},{'role':'user','content':question}],
                'response_format':{'type':'json_object'}}
     req = Request(c['LLM_BASE_URL'].rstrip('/')+'/chat/completions', data=json.dumps(payload).encode(),
-                  headers={'Authorization':'Bearer '+c['LLM_API_KEY'],'Content-Type':'application/json'})
+                  headers={'Authorization':'Bearer '+c['LLM_API_KEY'],'Content-Type':'application/json','User-Agent':'roastery-nl2sql/1.0'})
     try:
         with urlopen(req,timeout=30) as response:
             result = json.loads(response.read(1024*1024))
