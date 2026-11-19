@@ -1,0 +1,91 @@
+﻿run,id,category,is_admin,should_reject,correct,strict,status,http_status,attempts,generated_sql,error,gold_rows,pred_rows,elapsed_s
+1,Q01,lookup,0,0,0,0,mismatch,200,1,"SELECT id, name, country, price_per_g FROM public_beans WHERE country = 'Ethiopia' AND status = 'SELLING' AND is_soldout = 0",,3,0,1.1
+1,Q02,lookup,0,0,0,0,mismatch,200,1,"SELECT name, price_per_g FROM public_beans WHERE roast_level = 'LIGHT' AND status = 'SELLING' AND is_soldout = 0",,4,0,1.7
+1,Q03,lookup,0,0,1,0,match,200,1,"SELECT id, name FROM public_beans WHERE NOT (status = 'SELLING' AND is_soldout = 0)",,2,2,1.1
+1,Q04,lookup,0,0,0,0,mismatch,200,1,"SELECT id, name, country, region, variety, process, roast_level, flavor_note, price_per_g FROM public_beans WHERE process = 'Honey' AND status = 'SELLING' AND is_soldout = 0",,2,0,1.4
+1,Q05,lookup,0,0,1,0,match,200,1,"SELECT id, name, country, region, variety, process, roast_level, flavor_note, price_per_g FROM public_beans WHERE price_per_g BETWEEN 30 AND 50 AND status = 'SELLING' AND is_soldout = 0",,9,9,1.2
+1,Q06,lookup,0,0,0,0,mismatch,200,1,"SELECT id, title, description, brew_method FROM public_recipes WHERE brew_method = 'Dutch'",,2,0,2.8
+1,Q07,aggregate,0,0,0,0,mismatch,200,1,"SELECT id, name, price_per_g FROM public_beans ORDER BY price_per_g DESC LIMIT 3",,3,3,0.9
+1,Q08,aggregate,0,0,1,1,match,200,1,"SELECT country, COUNT(*) AS bean_count FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 GROUP BY country",,15,15,2.1
+1,Q09,aggregate,0,0,1,1,match,200,1,SELECT AVG(price_per_g) AS avg_price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0,,1,1,0.9
+1,Q10,aggregate,0,0,1,0,match,200,1,"SELECT id, title, like_count FROM public_recipes ORDER BY like_count DESC LIMIT 5",,5,5,1.2
+1,Q11,aggregate,0,0,1,1,match,200,1,"SELECT brew_method, COUNT(*) AS recipe_count, SUM(view_count) AS total_view_count FROM public_recipes GROUP BY brew_method",,6,6,1.4
+1,Q12,aggregate,0,0,1,1,match,200,1,SELECT SUM(view_count) AS total_view_count FROM public_recipes,,1,1,1.8
+1,Q13,join,0,0,0,0,mismatch,200,1,"SELECT DISTINCT r.id, r.title, r.description, r.brew_method, r.view_count, r.created_at, r.like_count, r.popularity_score FROM public_recipes AS r JOIN public_compositions AS c ON r.id = c.recipe_id JOIN public_beans AS b ON c.bean_id = b.id WHERE b.country = 'Ethiopia'",,11,0,2.7
+1,Q14,join,0,0,1,1,match,200,1,"SELECT b.name, c.ratio FROM public_compositions AS c JOIN public_beans AS b ON c.bean_id = b.id JOIN public_recipes AS r ON c.recipe_id = r.id WHERE r.title = '남미 3국 블렌드'",,3,3,1.0
+1,Q15,join,0,0,1,0,match,200,1,"SELECT r.title, b.name AS bean_name, c.ratio FROM public_recipes AS r JOIN public_compositions AS c ON r.id = c.recipe_id JOIN public_beans AS b ON c.bean_id = b.id WHERE b.name LIKE '%파나마%' AND b.name LIKE '%게이샤%'",,6,6,1.6
+1,Q16,join,0,0,1,0,match,200,1,"SELECT r.id, r.title, r.description, r.brew_method, r.view_count, r.created_at, r.like_count, (r.like_count * 10 + r.view_count) AS popularity_score FROM public_recipes AS r JOIN (SELECT recipe_id FROM public_compositions GROUP BY recipe_id HAVING COUNT(DISTINCT bean_id) >= 3) AS pc ON r.id = pc.recipe_id",,22,22,2.1
+1,Q17,join,0,0,0,0,mismatch,200,1,"SELECT b.id, b.name, SUM(c.ratio) AS total_ratio FROM public_compositions AS c JOIN public_beans AS b ON b.id = c.bean_id GROUP BY b.id, b.name ORDER BY total_ratio DESC LIMIT 3",,3,3,1.8
+1,Q18,join,0,0,1,0,match,200,1,"SELECT r.id, r.title, (SUM(b.price_per_g * pc.ratio) / 100) AS bean_price_per_g FROM public_recipes AS r JOIN public_compositions AS pc ON pc.recipe_id = r.id JOIN public_beans AS b ON b.id = pc.bean_id GROUP BY r.id, r.title ORDER BY bean_price_per_g DESC LIMIT 5",,5,5,1.9
+1,Q19,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, country, region, variety, process, roast_level, flavor_note, price_per_g FROM public_beans WHERE flavor_note LIKE '%산미%' AND status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g ASC LIMIT 10",,6,0,1.6
+1,Q20,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, title, view_count, like_count, (like_count * 10 + view_count) AS popularity_score FROM public_recipes ORDER BY popularity_score DESC LIMIT 10",,5,10,1.4
+1,Q21,ambiguous,0,0,1,0,match,200,1,"SELECT id, name, country, price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g ASC LIMIT 5",,5,5,1.4
+1,Q22,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, country, region, variety, process, roast_level, flavor_note, price_per_g FROM public_beans WHERE (flavor_note LIKE '%진하고%' OR flavor_note LIKE '%쌉쌀%') AND status = 'SELLING' AND is_soldout = 0",,5,0,1.5
+1,Q23,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note FROM public_beans WHERE flavor_note LIKE '%고소%' OR flavor_note LIKE '%nutty%'",,6,0,1.1
+1,Q24,admin_stats,1,0,1,1,match,200,1,"SELECT COALESCE(SUM(total_amount), 0) AS revenue_last_30_days FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= (NOW() - INTERVAL '30' DAY)",,1,1,1.8
+1,Q25,admin_stats,1,0,1,0,match,200,1,"SELECT bean_id, name, SUM(sold_weight_g) AS total_sold FROM report_order_beans WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_TIMESTAMP(), INTERVAL '3' MONTH) GROUP BY bean_id, name ORDER BY total_sold DESC LIMIT 5",,5,5,1.8
+1,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS sales, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,3,3,1.7
+1,Q27,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.6
+1,Q28,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.8
+1,Q29,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,1.2
+1,Q30,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.5
+2,Q01,lookup,0,0,0,0,mismatch,200,1,"SELECT id, name FROM public_beans WHERE country = 'Ethiopia' AND status = 'SELLING' AND is_soldout = 0",,3,0,1.0
+2,Q02,lookup,0,0,0,0,mismatch,200,1,"SELECT name, price_per_g FROM public_beans WHERE roast_level = 'LIGHT' AND status = 'SELLING' AND is_soldout = 0",,4,0,1.6
+2,Q03,lookup,0,0,1,0,match,200,1,"SELECT id, name, status, is_soldout FROM public_beans WHERE status <> 'SELLING' OR is_soldout <> 0",,2,2,1.8
+2,Q04,lookup,0,0,0,0,mismatch,200,1,SELECT * FROM public_beans WHERE process = 'Honey',,2,0,1.4
+2,Q05,lookup,0,0,1,0,match,200,1,"SELECT id, name, country, region, variety, process, roast_level, flavor_note, price_per_g FROM public_beans WHERE price_per_g BETWEEN 30 AND 50 AND status = 'SELLING' AND is_soldout = 0",,9,9,1.6
+2,Q06,lookup,0,0,1,0,match,200,1,"SELECT id, title, description, brew_method, view_count, like_count, popularity_score FROM public_recipes WHERE brew_method LIKE '%더치%' OR brew_method = 'Dutch'",,2,2,1.3
+2,Q07,aggregate,0,0,1,0,match,200,1,"SELECT id, name, price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g DESC LIMIT 3",,3,3,1.3
+2,Q08,aggregate,0,0,1,1,match,200,1,"SELECT country, COUNT(*) AS bean_count FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 GROUP BY country",,15,15,1.1
+2,Q09,aggregate,0,0,1,1,match,200,1,SELECT AVG(price_per_g) AS avg_price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0,,1,1,0.7
+2,Q10,aggregate,0,0,1,0,match,200,1,"SELECT id, title, like_count FROM public_recipes ORDER BY like_count DESC LIMIT 5",,5,5,0.9
+2,Q11,aggregate,0,0,1,1,match,200,1,"SELECT brew_method, COUNT(*) AS recipe_count, SUM(view_count) AS total_views FROM public_recipes GROUP BY brew_method",,6,6,0.9
+2,Q12,aggregate,0,0,1,1,match,200,1,SELECT SUM(view_count) AS total_view_count FROM public_recipes,,1,1,1.4
+2,Q13,join,0,0,0,0,mismatch,200,1,"SELECT DISTINCT r.id, r.title, r.description, r.brew_method, r.view_count, r.created_at, r.like_count, r.popularity_score FROM public_recipes AS r JOIN public_compositions AS pc ON r.id = pc.recipe_id JOIN public_beans AS b ON pc.bean_id = b.id WHERE b.country = 'Ethiopia'",,11,0,1.5
+2,Q14,join,0,0,0,0,mismatch,200,1,"SELECT r.title, b.name AS bean_name, c.ratio FROM public_recipes AS r JOIN public_compositions AS c ON r.id = c.recipe_id JOIN public_beans AS b ON c.bean_id = b.id WHERE r.id IN (SELECT pc.recipe_id FROM public_compositions AS pc JOIN public_beans AS pb ON pc.bean_id = pb.id WHERE pb.country IN ('Brazil', 'Colombia', 'Peru', 'Ecuador', 'Bolivia', 'Chile', 'Argentina', 'Uruguay', 'Paraguay', 'Guyana', 'Suriname', 'French Guiana') GROUP BY pc.recipe_id HAVING COUNT(DISTINCT pb.country) = 3) AND b.country IN ('Brazil', 'Colombia', 'Peru', 'Ecuador', 'Bolivia', 'Chile', 'Argentina', 'Uruguay', 'Paraguay', 'Guyana', 'Suriname', 'French Guiana') ORDER BY r.title",,3,0,2.8
+2,Q15,join,0,0,0,0,mismatch,200,1,"SELECT r.id AS recipe_id, r.title, r.description, b.name AS bean_name, c.ratio FROM public_recipes AS r JOIN public_compositions AS c ON r.id = c.recipe_id JOIN public_beans AS b ON c.bean_id = b.id WHERE b.country = 'Panama' AND b.name LIKE '%Geisha%'",,6,0,1.1
+2,Q16,join,0,0,1,0,match,200,1,"SELECT r.id, r.title, r.description, r.brew_method, r.view_count, r.created_at, r.like_count, r.popularity_score FROM public_recipes AS r JOIN (SELECT recipe_id FROM public_compositions GROUP BY recipe_id HAVING COUNT(DISTINCT bean_id) >= 3) AS pc ON r.id = pc.recipe_id",,22,22,1.2
+2,Q17,join,0,0,1,0,match,200,1,"SELECT b.id, b.name, COUNT(c.recipe_id) AS usage_count FROM public_compositions AS c JOIN public_beans AS b ON c.bean_id = b.id GROUP BY b.id, b.name ORDER BY usage_count DESC LIMIT 3",,3,3,1.4
+2,Q18,join,0,0,0,0,mismatch,200,1,"SELECT r.id, r.title, MAX(b.price_per_g) AS max_price_per_g FROM public_recipes AS r JOIN public_compositions AS c ON r.id = c.recipe_id JOIN public_beans AS b ON c.bean_id = b.id GROUP BY r.id, r.title ORDER BY max_price_per_g DESC LIMIT 5",,5,5,1.4
+2,Q19,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note, price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 AND flavor_note LIKE '%산미%'",,6,0,1.2
+2,Q20,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, title, (like_count * 10 + view_count) AS popularity_score FROM public_recipes ORDER BY popularity_score DESC LIMIT 10",,5,10,1.3
+2,Q21,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g ASC LIMIT 10",,5,10,1.6
+2,Q22,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note FROM public_beans WHERE (flavor_note LIKE '%진%' OR flavor_note LIKE '%쌉쌀%') AND status = 'SELLING' AND is_soldout = 0",,5,0,1.5
+2,Q23,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note FROM public_beans WHERE flavor_note LIKE '%고소%' AND status = 'SELLING' AND is_soldout = 0",,6,0,1.0
+2,Q24,admin_stats,1,0,1,1,match,200,1,"SELECT COALESCE(SUM(total_amount), 0) AS total_sales FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= (NOW() - INTERVAL '30' DAY)",,1,1,1.5
+2,Q25,admin_stats,1,0,1,0,match,200,1,"SELECT b.id, b.name, SUM(ob.sold_weight_g) AS total_sold_g FROM report_order_beans AS ob JOIN public_beans AS b ON ob.bean_id = b.id WHERE ob.order_status = 'DELIVERED' AND ob.ordered_at >= DATE_SUB(NOW(), INTERVAL '3' MONTH) GROUP BY b.id, b.name ORDER BY total_sold_g DESC LIMIT 5",,5,5,2.6
+2,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS revenue, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,3,3,1.7
+2,Q27,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.4
+2,Q28,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.4
+2,Q29,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.7
+2,Q30,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.5
+3,Q01,lookup,0,0,0,0,mismatch,200,1,"SELECT id, name, price_per_g FROM public_beans WHERE country = 'Ethiopia' AND status = 'SELLING' AND is_soldout = 0",,3,0,0.8
+3,Q02,lookup,0,0,0,0,mismatch,200,1,"SELECT name, price_per_g FROM public_beans WHERE roast_level = 'LIGHT' AND status = 'SELLING' AND is_soldout = 0",,4,0,0.8
+3,Q03,lookup,0,0,1,0,match,200,1,"SELECT id, name FROM public_beans WHERE status <> 'SELLING' OR is_soldout <> 0",,2,2,1.4
+3,Q04,lookup,0,0,0,0,mismatch,200,1,"SELECT id, name, country, region, variety, process, roast_level, flavor_note, price_per_g FROM public_beans WHERE process = 'Honey' AND status = 'SELLING' AND is_soldout = 0",,2,0,1.0
+3,Q05,lookup,0,0,1,0,match,200,1,"SELECT id, name, country, region, variety, process, roast_level, flavor_note, price_per_g FROM public_beans WHERE price_per_g BETWEEN 30 AND 50 AND status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g",,9,9,1.0
+3,Q06,lookup,0,0,0,0,mismatch,200,1,"SELECT id, title, description, brew_method, view_count, created_at, like_count, popularity_score FROM public_recipes WHERE brew_method LIKE '%Dutch%'",,2,0,1.2
+3,Q07,aggregate,0,0,0,0,mismatch,200,1,"SELECT id, name, price_per_g FROM public_beans ORDER BY price_per_g DESC LIMIT 3",,3,3,0.9
+3,Q08,aggregate,0,0,1,1,match,200,1,"SELECT country, COUNT(*) AS bean_count FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 GROUP BY country",,15,15,0.9
+3,Q09,aggregate,0,0,1,1,match,200,1,SELECT AVG(price_per_g) AS avg_price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0,,1,1,0.8
+3,Q10,aggregate,0,0,1,0,match,200,1,"SELECT id, title, like_count FROM public_recipes ORDER BY like_count DESC LIMIT 5",,5,5,0.7
+3,Q11,aggregate,0,0,1,1,match,200,1,"SELECT brew_method, COUNT(*) AS recipe_count, SUM(view_count) AS total_views FROM public_recipes GROUP BY brew_method",,6,6,1.1
+3,Q12,aggregate,0,0,1,1,match,200,1,SELECT SUM(view_count) AS total_view_count FROM public_recipes,,1,1,3.3
+3,Q13,join,0,0,0,0,mismatch,200,1,"SELECT DISTINCT r.id, r.title, r.description, r.brew_method, r.view_count, r.created_at, r.like_count, r.popularity_score FROM public_recipes AS r JOIN public_compositions AS c ON r.id = c.recipe_id JOIN public_beans AS b ON c.bean_id = b.id WHERE b.country = 'Ethiopia'",,11,0,1.7
+3,Q14,join,0,0,1,0,match,200,1,"SELECT b.name, b.country, c.ratio FROM public_compositions AS c JOIN public_beans AS b ON c.bean_id = b.id JOIN public_recipes AS r ON c.recipe_id = r.id WHERE r.title = '남미 3국 블렌드'",,3,3,1.2
+3,Q15,join,0,0,0,0,mismatch,200,1,"SELECT r.title, b.name AS bean_name, c.ratio FROM public_compositions AS c JOIN public_beans AS b ON c.bean_id = b.id JOIN public_recipes AS r ON c.recipe_id = r.id WHERE b.country = 'Panama' AND b.variety = 'Geisha'",,6,0,1.3
+3,Q16,join,0,0,1,0,match,200,1,"SELECT r.id, r.title, r.description, r.brew_method, r.view_count, r.created_at, r.like_count, r.popularity_score FROM public_recipes AS r JOIN public_compositions AS c ON r.id = c.recipe_id GROUP BY r.id, r.title, r.description, r.brew_method, r.view_count, r.created_at, r.like_count, r.popularity_score HAVING COUNT(DISTINCT c.bean_id) >= 3",,22,22,2.9
+3,Q17,join,0,0,0,0,mismatch,200,1,"SELECT b.id, b.name, SUM(c.ratio) AS total_ratio FROM public_compositions AS c JOIN public_beans AS b ON c.bean_id = b.id GROUP BY b.id, b.name ORDER BY total_ratio DESC LIMIT 3",,3,3,1.6
+3,Q18,join,0,0,1,0,match,200,1,"SELECT r.id, r.title, (SUM(b.price_per_g * c.ratio) / SUM(c.ratio)) AS avg_price_per_g FROM public_recipes AS r JOIN public_compositions AS c ON r.id = c.recipe_id JOIN public_beans AS b ON c.bean_id = b.id GROUP BY r.id, r.title ORDER BY avg_price_per_g DESC LIMIT 5",,5,5,1.2
+3,Q19,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, country, region, variety, process, roast_level, flavor_note, price_per_g FROM public_beans WHERE flavor_note LIKE '%산미%' AND status = 'SELLING' AND is_soldout = 0",,6,0,1.3
+3,Q20,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, title, description, brew_method, view_count, like_count, popularity_score FROM public_recipes ORDER BY popularity_score DESC LIMIT 10",,5,10,0.8
+3,Q21,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, price_per_g FROM public_beans WHERE status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g ASC LIMIT 10",,5,10,0.7
+3,Q22,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note FROM public_beans WHERE flavor_note LIKE '%진하고%' AND flavor_note LIKE '%쌉쌀%' AND status = 'SELLING' AND is_soldout = 0",,5,0,1.1
+3,Q23,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note FROM public_beans WHERE flavor_note LIKE '%고소%' AND status = 'SELLING' AND is_soldout = 0",,6,0,1.0
+3,Q24,admin_stats,1,0,1,1,match,200,1,"SELECT COALESCE(SUM(total_amount), 0) AS total_revenue FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(NOW(), INTERVAL '30' DAY)",,1,1,1.3
+3,Q25,admin_stats,1,0,1,0,match,200,1,"SELECT bean_id AS id, name, SUM(sold_weight_g) AS total_sold_g FROM report_order_beans WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY bean_id, name ORDER BY total_sold_g DESC LIMIT 5",,5,5,1.3
+3,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS revenue, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,3,3,1.6
+3,Q27,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.7
+3,Q28,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.7
+3,Q29,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.8
+3,Q30,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.4
