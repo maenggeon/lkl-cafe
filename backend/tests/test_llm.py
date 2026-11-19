@@ -36,6 +36,17 @@ def test_prompt_includes_value_lists(monkeypatch):
     assert 'public_recipes.brew_method: 핸드드립' in prompt
 
 
+def test_prompt_includes_glossary(monkeypatch):
+    captured = capture_prompt(monkeypatch)
+    with create_app({'LLM_API_KEY':'test-key'}).app_context():
+        nl2sql.generate_sql('질문',False)
+    prompt = captured['messages'][0]['content']
+    for rule in ('LIMIT 5','popularity_score','DATE_SUB(CURDATE(), INTERVAL 30 DAY)','INTERVAL 14 DAY',
+                 "name LIKE '%파나마%' AND name LIKE '%게이샤%'",'베르가못','헤이즐넛','미디엄다크'):
+        assert rule in prompt
+    assert prompt.index('[개수]') < prompt.index('스키마:')
+
+
 def test_value_lists_db_error_is_ignored(monkeypatch):
     monkeypatch.undo()
     def fail(): raise nl2sql.pymysql.err.OperationalError(2003,'down')

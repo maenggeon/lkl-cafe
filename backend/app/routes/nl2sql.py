@@ -67,6 +67,27 @@ def is_safe_select(sql):
         return False
 
 
+# 맛 표현 사전: (질문 표현, 해석). 프롬프트의 [맛 표현] 규칙으로 들어간다.
+FLAVOR_RULES = (
+    ('"산미", "새콤한", "상큼한"', 'flavor_note에 레몬, 자몽, 라임, 베르가못, 크랜베리, 블랙커런트 중 하나라도 있는 원두'),
+    ('"고소한"', 'flavor_note에 견과, 아몬드, 땅콩, 헤이즐넛 중 하나라도 있는 원두'),
+    ('"진한", "쌉쌀한", "묵직한"', "roast_level이 '미디엄다크' 또는 '다크'"),
+)
+GLOSSARY = '''[개수]
+- 추천이나 순위(제일, 가장, 인기, 많이 찾는, 가성비 등)를 묻는데 개수가 없으면 5개만 보여준다 (LIMIT 5).
+- 목록, 검색, 집계 질문은 개수를 제한하지 않는다.
+[정렬 기준]
+- "인기", "많이 찾는"은 popularity_score 기준으로 정렬한다.
+[기간] (주문 뷰의 ordered_at에 적용)
+- "최근 N일", "최근 N개월", "이번 달" 등 기간은 CURDATE() 기준으로 계산한다. 예: 최근 30일 → ordered_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+- 기간 숫자 없이 "최근"만 있으면 최근 14일로 본다. 예: 최근 매출 → ordered_at >= DATE_SUB(CURDATE(), INTERVAL 14 DAY)
+[이름 검색]
+- 질문에 나온 레시피 이름이나 원두 이름은 country 같은 다른 조건으로 바꾸지 말고 이름(title, name)으로 찾는다. 이름의 단어마다 LIKE로 찾는다. 예: name LIKE '%파나마%' AND name LIKE '%게이샤%'
+- 실제 값 목록은 질문에 그 값이 직접 나올 때만 WHERE 조건으로 쓴다.
+[맛 표현] 아래 사전대로 해석한다.
+'''+'\n'.join(f'- {words} → {meaning}' for words,meaning in FLAVOR_RULES)+'''
+- 사전에 없는 맛 표현은 flavor_note에서 그 단어를 LIKE로 찾는다.'''
+
 VALUE_COLUMNS = (('public_beans','country'),('public_beans','process'),
                  ('public_beans','roast_level'),('public_recipes','brew_method'))
 
@@ -108,6 +129,7 @@ def generate_sql(question, admin):
 매출/판매량은 DELIVERED 주문만 집계한다. 월별 기간은 ordered_at 기준이며 서버 시간대는 Asia/Seoul.
 판매 원두 순위는 sold_weight_g의 합. 일반 상품 조회는 status='SELLING' AND is_soldout=0.
 개인정보, 비밀번호, 도매가를 요청하거나 조회 뷰로 답할 수 없는 질문은 {"sql":null}을 반환한다.
+'''+GLOSSARY+'''
 스키마:\n'''+'\n'.join(f'{name}({cols})' for name,cols in views.items())
     if values:
         prompt += '\nWHERE 조건의 값은 아래 목록의 표기 그대로 사용한다.\n'+'\n'.join(
