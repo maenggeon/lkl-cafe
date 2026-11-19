@@ -67,12 +67,41 @@ def is_safe_select(sql):
         return False
 
 
+VALUE_COLUMNS = (('public_beans','country'),('public_beans','process'),
+                 ('public_beans','roast_level'),('public_recipes','brew_method'))
+
+
+def value_lists():
+    """WHERE 조건에 쓰일 컬럼의 실제 값을 읽기 전용 연결로 가져온다. 실패하면 빈 dict."""
+    try:
+        conn = get_readonly_db()
+    except pymysql.MySQLError:
+        return {}
+    try:
+        values = {}
+        with conn.cursor() as cur:
+            cur.execute('SET SESSION MAX_EXECUTION_TIME=2000')
+            cur.execute('SET TRANSACTION READ ONLY')
+            for view,col in VALUE_COLUMNS:   # 고정 상수만 사용(사용자 입력 없음)
+                cur.execute(f'SELECT DISTINCT {col} AS v FROM {view} WHERE {col} IS NOT NULL ORDER BY {col}')
+                values[f'{view}.{col}'] = [str(row['v']) for row in cur.fetchall()]
+        return values
+    except pymysql.MySQLError:
+        return {}
+    finally:
+        try:
+            conn.rollback()
+        finally:
+            conn.close()
+
+
 def generate_sql(question, admin):
     c = current_app.config
     if not c['LLM_API_KEY']:
         raise APIError('자연어 조회를 사용하려면 LLM_API_KEY를 설정해 주세요.',503)
     views = dict(PUBLIC_VIEWS)
     if admin: views.update(ADMIN_VIEWS)
+    values = value_lists()
     prompt = '''MySQL 8 조회 SQL을 생성한다. 응답은 JSON 객체 {"sql":"SELECT ..."}만 사용한다.
 아래 뷰 외의 테이블/컬럼은 접근할 수 없다. CTE, 주석, 변수, 잠금, 파일 출력은 금지.
 원두 단가는 g당 가격이며 비율은 퍼센트. 인기 점수=좋아요*10+조회수.
@@ -80,6 +109,9 @@ def generate_sql(question, admin):
 판매 원두 순위는 sold_weight_g의 합. 일반 상품 조회는 status='SELLING' AND is_soldout=0.
 개인정보, 비밀번호, 도매가를 요청하거나 조회 뷰로 답할 수 없는 질문은 {"sql":null}을 반환한다.
 스키마:\n'''+'\n'.join(f'{name}({cols})' for name,cols in views.items())
+    if values:
+        prompt += '\nWHERE 조건의 값은 아래 목록의 표기 그대로 사용한다.\n'+'\n'.join(
+            f'{key}: {", ".join(vals)}' for key,vals in values.items())
     payload = {'model':c['LLM_MODEL'],'messages':[{'role':'system','content':prompt},{'role':'user','content':question}],
                'response_format':{'type':'json_object'}}
     req = Request(c['LLM_BASE_URL'].rstrip('/')+'/chat/completions', data=json.dumps(payload).encode(),

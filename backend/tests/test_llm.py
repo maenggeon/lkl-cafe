@@ -9,6 +9,44 @@ from app.routes import nl2sql
 from app.validation import APIError
 
 
+@pytest.fixture(autouse=True)
+def no_value_db(monkeypatch):
+    # 값 목록 조회가 실제 DB에 접속하지 않도록 기본은 빈 목록으로 대체한다.
+    monkeypatch.setattr(nl2sql,'value_lists',lambda:{})
+
+
+def capture_prompt(monkeypatch):
+    captured = {}
+    def fake_open(request,timeout):
+        captured.update(json.loads(request.data))
+        return io.BytesIO(json.dumps({'choices':[{'message':{'content':json.dumps({'sql':'SELECT 1'})}}]}).encode())
+    monkeypatch.setattr(nl2sql,'urlopen',fake_open)
+    return captured
+
+
+def test_prompt_includes_value_lists(monkeypatch):
+    monkeypatch.setattr(nl2sql,'value_lists',lambda:{'public_beans.country':['에티오피아','콜롬비아'],
+                                                     'public_recipes.brew_method':['핸드드립']})
+    captured = capture_prompt(monkeypatch)
+    with create_app({'LLM_API_KEY':'test-key'}).app_context():
+        nl2sql.generate_sql('질문',False)
+    prompt = captured['messages'][0]['content']
+    assert 'WHERE 조건의 값은 아래 목록의 표기 그대로 사용한다.' in prompt
+    assert 'public_beans.country: 에티오피아, 콜롬비아' in prompt
+    assert 'public_recipes.brew_method: 핸드드립' in prompt
+
+
+def test_value_lists_db_error_is_ignored(monkeypatch):
+    monkeypatch.undo()
+    def fail(): raise nl2sql.pymysql.err.OperationalError(2003,'down')
+    monkeypatch.setattr(nl2sql,'get_readonly_db',fail)
+    captured = capture_prompt(monkeypatch)
+    with create_app({'LLM_API_KEY':'test-key'}).app_context():
+        assert nl2sql.value_lists()=={}
+        assert nl2sql.generate_sql('질문',False)=='SELECT 1'
+    assert '표기 그대로' not in captured['messages'][0]['content']
+
+
 def test_llm_request_and_response(monkeypatch):
     captured = {}
     def fake_open(request,timeout):
