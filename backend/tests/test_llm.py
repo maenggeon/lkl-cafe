@@ -45,6 +45,8 @@ def test_prompt_includes_glossary(monkeypatch):
                  "name LIKE '%파나마%' AND name LIKE '%게이샤%'",'베르가못','헤이즐넛','미디엄다크'):
         assert rule in prompt
     assert prompt.index('[개수]') < prompt.index('스키마:')
+    assert '순위(제일, 가장, 인기, 상위, 가성비 등)' in prompt
+    assert '추천, 목록, 검색, 집계 질문은 개수를 제한하지 않는다' in prompt
 
 
 def test_value_lists_db_error_is_ignored(monkeypatch):
