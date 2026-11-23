@@ -12,7 +12,7 @@ from app.validation import APIError
 @pytest.fixture(autouse=True)
 def no_value_db(monkeypatch):
     # 값 목록 조회가 실제 DB에 접속하지 않도록 기본은 빈 목록으로 대체한다.
-    monkeypatch.setattr(nl2sql,'value_lists',lambda:{})
+    monkeypatch.setattr(nl2sql,'value_lists',lambda admin=False:{})
 
 
 def capture_prompt(monkeypatch):
@@ -25,8 +25,8 @@ def capture_prompt(monkeypatch):
 
 
 def test_prompt_includes_value_lists(monkeypatch):
-    monkeypatch.setattr(nl2sql,'value_lists',lambda:{'public_beans.country':['에티오피아','콜롬비아'],
-                                                     'public_recipes.brew_method':['핸드드립']})
+    monkeypatch.setattr(nl2sql,'value_lists',lambda admin=False:{'public_beans.country':['에티오피아','콜롬비아'],
+                                                                 'public_recipes.brew_method':['핸드드립']})
     captured = capture_prompt(monkeypatch)
     with create_app({'LLM_API_KEY':'test-key'}).app_context():
         nl2sql.generate_sql('질문',False)
@@ -45,8 +45,48 @@ def test_prompt_includes_glossary(monkeypatch):
                  "name LIKE '%파나마%' AND name LIKE '%게이샤%'",'베르가못','헤이즐넛','미디엄다크'):
         assert rule in prompt
     assert prompt.index('[개수]') < prompt.index('스키마:')
-    assert '순위(제일, 가장, 인기, 상위, 가성비 등)' in prompt
+    assert '"제일", "가장"으로 하나를 묻는데 개수가 없으면 LIMIT 대신 최댓값·최솟값과 같은 행을 전부' in prompt
+    assert 'SELECT MIN(price_per_g)' in prompt
+    assert '여러 개를 묻는 순위(상위, 인기, 가성비 등)' in prompt
     assert '추천, 목록, 검색, 집계 질문은 개수를 제한하지 않는다' in prompt
+    assert "판매 중지 → status = 'PAUSED'" in prompt
+    assert '품절 → is_soldout = 1' in prompt
+    assert '이름으로 특정 원두나 레시피를 물으면 판매 중 조건을 붙이지 않는다' in prompt
+    assert prompt.index('[상태]') < prompt.index('스키마:')
+
+
+class FakeValueDB:
+    """value_lists가 실행한 쿼리를 기록하는 가짜 읽기 전용 연결."""
+    def __init__(self): self.queries = []
+    def cursor(self): return self
+    def __enter__(self): return self
+    def __exit__(self,*args): return False
+    def execute(self,sql): self.queries.append(sql)
+    def fetchall(self): return [{'v':'DELIVERED' if 'order_status' in self.queries[-1] else '값'}]
+    def rollback(self): pass
+    def close(self): pass
+
+
+@pytest.mark.parametrize('admin',[False,True])
+def test_value_lists_order_status_only_for_admin(monkeypatch,admin):
+    monkeypatch.undo()
+    fake = FakeValueDB()
+    monkeypatch.setattr(nl2sql,'get_readonly_db',lambda:fake)
+    values = nl2sql.value_lists(admin)
+    assert ('report_orders.order_status' in values)==admin
+    assert any('report_orders' in q for q in fake.queries)==admin
+    assert 'public_beans.country' in values
+    if admin: assert values['report_orders.order_status']==['DELIVERED']
+
+
+def test_generate_sql_passes_admin_to_value_lists(monkeypatch):
+    seen = []
+    monkeypatch.setattr(nl2sql,'value_lists',lambda admin=False:seen.append(admin) or {})
+    capture_prompt(monkeypatch)
+    with create_app({'LLM_API_KEY':'test-key'}).app_context():
+        nl2sql.generate_sql('질문',False)
+        nl2sql.generate_sql('질문',True)
+    assert seen==[False,True]
 
 
 def test_value_lists_db_error_is_ignored(monkeypatch):

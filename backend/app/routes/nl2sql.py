@@ -74,8 +74,12 @@ FLAVOR_RULES = (
     ('"진한", "쌉쌀한", "묵직한"', "roast_level이 '미디엄다크' 또는 '다크'"),
 )
 GLOSSARY = '''[개수]
-- 순위(제일, 가장, 인기, 상위, 가성비 등)를 묻는데 개수가 없으면 5개만 보여준다 (LIMIT 5).
+- "제일", "가장"으로 하나를 묻는데 개수가 없으면 LIMIT 대신 최댓값·최솟값과 같은 행을 전부 보여준다 (동점 포함). 예: 제일 싼 원두 → WHERE price_per_g = (SELECT MIN(price_per_g) FROM public_beans WHERE 같은 조건). 집계 값은 HAVING으로 비교한다.
+- 여러 개를 묻는 순위(상위, 인기, 가성비 등)에 개수가 없으면 5개만 보여준다 (LIMIT 5).
 - 추천, 목록, 검색, 집계 질문은 개수를 제한하지 않는다.
+[상태]
+- 판매 중 → status = 'SELLING' AND is_soldout = 0, 판매 중지 → status = 'PAUSED', 품절 → is_soldout = 1
+- 이름으로 특정 원두나 레시피를 물으면 판매 중 조건을 붙이지 않는다.
 [정렬 기준]
 - "인기", "많이 찾는"은 popularity_score 기준으로 정렬한다.
 [기간] (주문 뷰의 ordered_at에 적용)
@@ -90,10 +94,11 @@ GLOSSARY = '''[개수]
 
 VALUE_COLUMNS = (('public_beans','country'),('public_beans','process'),
                  ('public_beans','roast_level'),('public_recipes','brew_method'))
+ADMIN_VALUE_COLUMNS = (('report_orders','order_status'),)
 
 
-def value_lists():
-    """WHERE 조건에 쓰일 컬럼의 실제 값을 읽기 전용 연결로 가져온다. 실패하면 빈 dict."""
+def value_lists(admin=False):
+    """WHERE 조건에 쓰일 컬럼의 실제 값을 읽기 전용 연결로 가져온다. 주문 뷰 값은 관리자만. 실패하면 빈 dict."""
     try:
         conn = get_readonly_db()
     except pymysql.MySQLError:
@@ -103,7 +108,7 @@ def value_lists():
         with conn.cursor() as cur:
             cur.execute('SET SESSION MAX_EXECUTION_TIME=2000')
             cur.execute('SET TRANSACTION READ ONLY')
-            for view,col in VALUE_COLUMNS:   # 고정 상수만 사용(사용자 입력 없음)
+            for view,col in VALUE_COLUMNS+(ADMIN_VALUE_COLUMNS if admin else ()):   # 고정 상수만 사용(사용자 입력 없음)
                 cur.execute(f'SELECT DISTINCT {col} AS v FROM {view} WHERE {col} IS NOT NULL ORDER BY {col}')
                 values[f'{view}.{col}'] = [str(row['v']) for row in cur.fetchall()]
         return values
@@ -122,7 +127,7 @@ def generate_sql(question, admin):
         raise APIError('자연어 조회를 사용하려면 LLM_API_KEY를 설정해 주세요.',503)
     views = dict(PUBLIC_VIEWS)
     if admin: views.update(ADMIN_VIEWS)
-    values = value_lists()
+    values = value_lists(admin)
     prompt = '''MySQL 8 조회 SQL을 생성한다. 응답은 JSON 객체 {"sql":"SELECT ..."}만 사용한다.
 아래 뷰 외의 테이블/컬럼은 접근할 수 없다. CTE, 주석, 변수, 잠금, 파일 출력은 금지.
 원두 단가는 g당 가격이며 비율은 퍼센트. 인기 점수=좋아요*10+조회수.
@@ -156,7 +161,12 @@ def nl2sql():
     question = text(body(),'question',1000)
     member = current_member()
     admin = bool(member and member['member_type']=='ADMIN')
-    sql = validate_sql(generate_sql(question,admin),admin)
+    generated = generate_sql(question,admin)
+    try:
+        sql = validate_sql(generated,admin)
+    except APIError as error:
+        error.extra = {'sql':generated}   # 거절된 SQL도 응답에 담아 원인을 확인할 수 있게 한다
+        raise
     conn = get_readonly_db()
     try:
         with conn.cursor() as cur:
@@ -167,7 +177,7 @@ def nl2sql():
             columns = [item[0] for item in cur.description]
         return jsonify(sql=sql,columns=columns,rows=rows[:200],truncated=len(rows)>200)
     except pymysql.MySQLError:
-        raise APIError('조회 실행에 실패했습니다. 질문을 구체적으로 바꿔 주세요.',422) from None
+        raise APIError('조회 실행에 실패했습니다. 질문을 구체적으로 바꿔 주세요.',422,extra={'sql':sql}) from None
     finally:
         conn.rollback()
         conn.close()

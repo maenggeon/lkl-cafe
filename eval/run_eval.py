@@ -379,9 +379,9 @@ def evaluate(row, api, db):
     start = time.monotonic()
     status, data, attempts = ask(api, row['question'])
     out.update(http_status=status, attempts=attempts)
-    if status == 200:
-        out['generated_sql'] = data.get('sql') or ''
-    else:
+    # 422(검사기 거절·실행 실패) 응답에도 생성 SQL이 담겨 오므로 함께 저장한다
+    out['generated_sql'] = str(data.get('sql') or '')
+    if status != 200:
         out['error'] = str(data.get('error', ''))
     score(row, out, db)
     out['elapsed_s'] = round(time.monotonic() - start, 1)
