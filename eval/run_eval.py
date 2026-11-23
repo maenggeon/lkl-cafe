@@ -6,6 +6,9 @@ eval/questions.csv의 질문을 실행 중인 앱(POST /api/nl2sql)에 보내고
     python eval/run_eval.py --name baseline            # 3회 반복(기본)
     python eval/run_eval.py --runs 1 --only Q01,Q24    # 일부 문항만
     python eval/run_eval.py --rescore eval/results/20261114_after_bugfix.csv   # 저장된 생성 SQL을 현재 gold로 재채점
+    python eval/run_eval.py --questions eval/questions_validation.csv --name val_v2   # 검증 세트(기본은 questions.csv)
+
+note에 [개발 세트 유사: Qxx]가 붙은 문항이 있으면, 그 문항을 뺀 정확도도 함께 출력한다.
 
 필요: 서비스 실행(.\\scripts\\start-local.ps1), 데모 데이터, pip install pymysql
 DB 접속: localhost:DB_PORT(.env, 기본 3307)에 nl2sql_ro(.env의 NL2SQL_DB_PASSWORD, 기본 nl2sqlpw)로 접속한다.
@@ -43,6 +46,7 @@ ADMIN_DEFAULT = ('admin', 'admin1234!')   # 시드 관리자. --admin-id/--admin
 RETRY_STATUS = {429, 502, 503}
 RETRY_WAITS = (10, 20, 40)          # 재시도 전 대기(초). 최대 4회 시도
 REL_TOL, ABS_TOL = 1e-4, 0.01       # 숫자 비교 허용 오차
+DEV_SIMILAR = '[개발 세트 유사'     # 검증 세트에서 개발 세트와 거의 같은 문항 표시
 LLM_REFUSED = '제공된 조회 범위로 답할 수 없는 질문입니다.'
 APP_EXEC_FAILED = '조회 실행에 실패했습니다'
 FIELDS = ['run', 'id', 'category', 'is_admin', 'should_reject', 'correct', 'strict', 'status',
@@ -443,7 +447,8 @@ def rescore(files, questions, db):
             writer.writerows(results)
         runs = max(r['run'] for r in results)
         old_acc = sum(int(r['correct']) for r in old_rows) / len(old_rows)
-        summarize(results, runs, [f'재채점: {src.name} → 현재 gold (이전 정확도 {old_acc:.1%})'], path)
+        summarize(results, runs, [f'재채점: {src.name} → 현재 gold (이전 정확도 {old_acc:.1%})'], path,
+                  dev_similar_ids(questions))
         print(f'\n판정이 바뀐 행 {len(changed)}개:')
         for line in changed:
             print('  ' + line)
@@ -458,7 +463,16 @@ def result_path(name):
     return path
 
 
-def summarize(results, runs, header, path):
+def load_questions(path):
+    with Path(path).open(encoding='utf-8-sig', newline='') as f:
+        return list(csv.DictReader(f))
+
+
+def dev_similar_ids(questions):
+    return {q['id'] for q in questions if DEV_SIMILAR in q.get('note', '')}
+
+
+def summarize(results, runs, header, path, exclude=frozenset()):
     print('\n' + '=' * 60)
     for line in header:
         print(line)
@@ -484,6 +498,12 @@ def summarize(results, runs, header, path):
     print(f'\n전체 정확도: 평균 {acc(results):.1%}  (run별 {", ".join(f"{a:.1%}" for a in per_run)})')
     print(f'답할 수 있는 문항만: {acc(answerable):.1%}   strict(컬럼 수까지 일치): '
           f'{sum(r["strict"] for r in answerable) / len(answerable) if answerable else 0:.1%}')
+    rest = [r for r in results if r['id'] not in exclude]
+    if exclude and len(rest) < len(results):
+        n_ex = len({r['id'] for r in results}) - len({r['id'] for r in rest})
+        per_run_rest = [acc([r for r in rest if r['run'] == i]) for i in range(1, runs + 1)]
+        print(f'[개발 세트 유사] {n_ex}문항 제외: 평균 {acc(rest):.1%}  '
+              f'(run별 {", ".join(f"{a:.1%}" for a in per_run_rest)})')
 
     status = Counter(r['status'] for r in results)
     reasons = Counter(reject_reason(r['error']) for r in results if r['status'] == 'rejected')
@@ -520,13 +540,18 @@ def main():
                          'auto=direct 실패 시 docker (기본)')
     ap.add_argument('--rescore', nargs='+', metavar='CSV',
                     help='저장된 결과 CSV를 현재 gold로 다시 채점(LLM 호출 없음). 결과는 <원본>_rescored.csv')
+    ap.add_argument('--questions', default=str(QUESTIONS), metavar='CSV',
+                    help='질문 파일 (기본 eval/questions.csv, 예: eval/questions_validation.csv)')
     args = ap.parse_args()
+    if not Path(args.questions).is_file():
+        ap.error(f'질문 파일이 없습니다: {args.questions}')
+    questions = load_questions(args.questions)
+    qname = Path(args.questions).name
     if args.rescore:
         missing = [p for p in args.rescore if not Path(p).is_file()]
         if missing:
             ap.error('파일이 없습니다: ' + ', '.join(missing))
-        with QUESTIONS.open(encoding='utf-8-sig', newline='') as f:
-            questions = list(csv.DictReader(f))
+        print(f'질문 파일: {qname}')
         db = open_db(read_env(), args.db)
         try:
             rescore(args.rescore, questions, db)
@@ -540,8 +565,7 @@ def main():
 
     env = read_env()
     base_url = args.base_url or f'http://localhost:{env["BACKEND_PORT"]}'
-    with QUESTIONS.open(encoding='utf-8-sig', newline='') as f:
-        questions = list(csv.DictReader(f))
+    exclude = dev_similar_ids(questions)
     if args.only:
         wanted = {q.strip().upper() for q in args.only.split(',') if q.strip()}
         questions = [q for q in questions if q['id'].upper() in wanted]
@@ -567,7 +591,7 @@ def main():
     commit, dirty = git_info()
     path = result_path(args.name)
     total = args.runs * len(questions)
-    print(f'{len(questions)}문항 × {args.runs}회 = {total}회 요청, 간격 {args.delay:g}초. '
+    print(f'{qname} {len(questions)}문항 × {args.runs}회 = {total}회 요청, 간격 {args.delay:g}초. '
           f'모델 {env["LLM_MODEL"]}, DB 접속 {db.label}')
     if dirty:
         print('참고: backend/app/routes/nl2sql.py에 커밋되지 않은 수정이 있습니다. 현재 작업 트리 기준으로 측정합니다.')
@@ -593,8 +617,8 @@ def main():
 
     db.close()
     header = [f'날짜 {datetime.now():%Y-%m-%d %H:%M}  모델 {env["LLM_MODEL"]}  커밋 {commit}'
-              f'{"  (nl2sql.py 커밋 안 된 수정 있음)" if dirty else ""}']
-    summarize(results, args.runs, header, path)
+              f'{"  (nl2sql.py 커밋 안 된 수정 있음)" if dirty else ""}  질문 파일 {qname}']
+    summarize(results, args.runs, header, path, exclude)
 
 
 if __name__ == '__main__':
