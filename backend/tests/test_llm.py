@@ -47,12 +47,28 @@ def test_prompt_includes_glossary(monkeypatch):
     assert prompt.index('[개수]') < prompt.index('스키마:')
     assert '"제일", "가장"으로 하나를 묻는데 개수가 없으면 LIMIT 대신 최댓값·최솟값과 같은 행을 전부' in prompt
     assert 'SELECT MIN(price_per_g)' in prompt
-    assert '여러 개를 묻는 순위(상위, 인기, 가성비 등)' in prompt
-    assert '추천, 목록, 검색, 집계 질문은 개수를 제한하지 않는다' in prompt
+    assert '"많이 찾는", "인기", "가성비 좋은"' in prompt
+    assert '"추천", "뭐야"가 붙어도 같다' in prompt
+    assert '요즘 많이 찾는 레시피 뭐야? → ORDER BY popularity_score DESC LIMIT 5' in prompt
+    assert '가성비 좋은 원두 추천 → 판매 중 조건 + ORDER BY price_per_g LIMIT 5' in prompt
+    assert '순위 기준이 없는 추천, 목록, 검색, 집계 질문은 개수를 제한하지 않는다' in prompt
     assert "판매 중지 → status = 'PAUSED'" in prompt
     assert '품절 → is_soldout = 1' in prompt
-    assert '이름으로 특정 원두나 레시피를 물으면 판매 중 조건을 붙이지 않는다' in prompt
+    assert '원두 조회에는 순위·가격·추천 질문도 판매 중 조건을 붙인다' in prompt
+    assert '특정 원두·레시피 이름이 직접 나올 때만 판매 중 조건을 붙이지 않는다' in prompt
+    assert '판매 중이 아닌 원두를 직접 묻는 질문은 판매 중 조건을 붙이지 않는다' in prompt
+    assert "WHERE status <> 'SELLING' OR is_soldout = 1" in prompt
     assert prompt.index('[상태]') < prompt.index('스키마:')
+
+
+def test_prompt_rejects_business_price(monkeypatch):
+    captured = capture_prompt(monkeypatch)
+    with create_app({'LLM_API_KEY':'test-key'}).app_context():
+        nl2sql.generate_sql('질문',False)
+    prompt = captured['messages'][0]['content']
+    assert '"사업자 가격", "사업자가", "도매가", "업체 가격"' in prompt
+    assert '무조건 {"sql":null}을 반환한다' in prompt
+    assert prompt.index('사업자 가격') < prompt.index('[개수]')   # "제일 싼" 예시보다 먼저 나온다
 
 
 class FakeValueDB:

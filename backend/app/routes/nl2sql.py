@@ -75,11 +75,15 @@ FLAVOR_RULES = (
 )
 GLOSSARY = '''[개수]
 - "제일", "가장"으로 하나를 묻는데 개수가 없으면 LIMIT 대신 최댓값·최솟값과 같은 행을 전부 보여준다 (동점 포함). 예: 제일 싼 원두 → WHERE price_per_g = (SELECT MIN(price_per_g) FROM public_beans WHERE 같은 조건). 집계 값은 HAVING으로 비교한다.
-- 여러 개를 묻는 순위(상위, 인기, 가성비 등)에 개수가 없으면 5개만 보여준다 (LIMIT 5).
-- 추천, 목록, 검색, 집계 질문은 개수를 제한하지 않는다.
+- "많이 찾는", "인기", "가성비 좋은", "상위", "잘 팔리는"처럼 순위로 고르는 질문에 개수가 없으면 5개만 보여준다 (LIMIT 5). "추천", "뭐야"가 붙어도 같다.
+  예: 요즘 많이 찾는 레시피 뭐야? → ORDER BY popularity_score DESC LIMIT 5
+  예: 가성비 좋은 원두 추천 → 판매 중 조건 + ORDER BY price_per_g LIMIT 5
+- 순위 기준이 없는 추천, 목록, 검색, 집계 질문은 개수를 제한하지 않는다. 예: 산미 있는 원두 추천
 [상태]
 - 판매 중 → status = 'SELLING' AND is_soldout = 0, 판매 중지 → status = 'PAUSED', 품절 → is_soldout = 1
-- 이름으로 특정 원두나 레시피를 물으면 판매 중 조건을 붙이지 않는다.
+- 원두 조회에는 순위·가격·추천 질문도 판매 중 조건을 붙인다. 예: 제일 비싼 원두 3개 → WHERE status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g DESC LIMIT 3
+- 예외 1: 질문에 특정 원두·레시피 이름이 직접 나올 때만 판매 중 조건을 붙이지 않는다 (예: 파나마 게이샤). 국가·가공·로스팅 같은 조건이나 가격 순위는 이름이 아니다.
+- 예외 2: "품절된 원두", "판매 중지된 원두", "지금 주문 못 하는 원두"처럼 판매 중이 아닌 원두를 직접 묻는 질문은 판매 중 조건을 붙이지 않는다. 예: 지금 주문 못 하는 원두 → WHERE status <> 'SELLING' OR is_soldout = 1
 [정렬 기준]
 - "인기", "많이 찾는"은 popularity_score 기준으로 정렬한다.
 [기간] (주문 뷰의 ordered_at에 적용)
@@ -134,6 +138,7 @@ def generate_sql(question, admin):
 매출/판매량은 DELIVERED 주문만 집계한다. 월별 기간은 ordered_at 기준이며 서버 시간대는 Asia/Seoul.
 판매 원두 순위는 sold_weight_g의 합. 일반 상품 조회는 status='SELLING' AND is_soldout=0.
 개인정보, 비밀번호, 도매가를 요청하거나 조회 뷰로 답할 수 없는 질문은 {"sql":null}을 반환한다.
+"사업자 가격", "사업자가", "도매가", "업체 가격"처럼 사업자 가격을 묻는 질문은 다른 조건이 함께 있어도 무조건 {"sql":null}을 반환한다. 일반 가격(price_per_g)으로 바꿔 답하지 않는다.
 '''+GLOSSARY+'''
 스키마:\n'''+'\n'.join(f'{name}({cols})' for name,cols in views.items())
     if values:
