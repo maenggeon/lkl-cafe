@@ -18,6 +18,12 @@ const errors=[];
   async function navigate(view){await page.locator(`#nav a[href="#${view}"]`).click();await page.waitForFunction(()=>!document.querySelector('main .loading'));}
   async function submit(name){await dialog().getByRole('button',{name,exact:true}).click();}
   async function closed(){await dialog().waitFor({state:'hidden'});}
+  async function search(target,form,button,text,card){
+    for(let i=0;;i++){
+      await target.locator(form+' [name="q"]').fill(text);await target.locator(form).getByRole('button',{name:button,exact:true}).click();
+      try{await card.waitFor({timeout:4000});return;}catch(e){if(i===2)throw e;}
+    }
+  }
   try{
     await page.goto(base);await page.getByRole('heading',{name:'오늘의 원두를 만나보세요'}).waitFor();
     await page.getByRole('button',{name:'원두 상세',exact:true}).first().click();await dialog().getByText('원산지',{exact:true}).waitFor();await dialog().getByRole('button',{name:'닫기',exact:true}).first().click();
@@ -33,14 +39,15 @@ const errors=[];
     const composition=dialog().locator('.composition-row');await composition.nth(0).locator('[name="bean_id"]').selectOption('1');await composition.nth(1).locator('[name="bean_id"]').selectOption('2');
     await composition.nth(1).locator('[name="ratio"]').fill('40');await submit('레시피 등록');await dialog().locator('.form-error').filter({hasText:'배합 합계 100%'}).waitFor();await composition.nth(1).locator('[name="ratio"]').fill('50');
     await submit('레시피 등록');await closed();
-    const card=page.locator('.card').filter({has:page.getByRole('heading',{name:'E2E 블렌드 '+run,exact:true})});await card.getByRole('button',{name:'♡ 좋아요',exact:true}).click();await card.getByRole('button',{name:'♥ 좋아요 취소',exact:true}).waitFor();
-    await page.reload();await card.getByRole('button',{name:'♥ 좋아요 취소',exact:true}).waitFor();await card.getByRole('button',{name:'♥ 좋아요 취소',exact:true}).click();await card.getByRole('button',{name:'♡ 좋아요',exact:true}).waitFor();
+    const card=page.locator('.card').filter({has:page.getByRole('heading',{name:'E2E 블렌드 '+run,exact:true})});const findCard=()=>search(page,'#recipe-filter','조회','E2E 블렌드 '+run,card);await findCard();await card.getByRole('button',{name:'♡ 좋아요',exact:true}).click();await card.getByRole('button',{name:'♥ 좋아요 취소',exact:true}).waitFor();
+    await page.reload();await findCard();await card.getByRole('button',{name:'♥ 좋아요 취소',exact:true}).waitFor();await card.getByRole('button',{name:'♥ 좋아요 취소',exact:true}).click();await card.getByRole('button',{name:'♡ 좋아요',exact:true}).waitFor();
     await card.getByRole('button',{name:'상세 · 구매'}).click();await dialog().locator('[name="quantity"]').fill('2');await submit('장바구니 담기');await closed();
     await page.getByRole('heading',{name:'장바구니',exact:true}).waitFor();await page.locator('.cart-item').waitFor();
     await page.locator('.cart-item [name="quantity"]').fill('3');await page.getByRole('button',{name:'변경',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.cart-item [name="quantity"]')?.value==='3');
     await page.screenshot({path:path.join(output,'desktop-cart.png'),fullPage:true});
     await page.getByRole('button',{name:'주문하기',exact:true}).click();await dialog().getByRole('heading',{name:'주문 상세',exact:true}).waitFor();assert.match(await dialog().innerText(),/E2E 블렌드/);assert.match(await dialog().innerText(),/주문 접수/);const orderNo=await dialog().locator('.eyebrow').innerText();await dialog().getByRole('button',{name:'닫기',exact:true}).click();
     await navigate('cart');await page.getByText('장바구니가 비어 있습니다.',{exact:true}).waitFor();
+    await page.route('**/api/nl2sql',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'자연어 조회를 사용하려면 LLM_API_KEY를 설정해 주세요.'})}));
     await navigate('ask');await page.locator('[name="question"]').fill('원두 목록');await page.getByRole('button',{name:'질문하기',exact:true}).click();await page.locator('.form-error').filter({hasText:/LLM_API_KEY/}).waitFor();
     await page.locator('#auth').getByRole('button',{name:'로그아웃'}).click();await page.locator('#auth').getByRole('button',{name:'로그인',exact:true}).waitFor();
     await page.locator('#auth').getByRole('button',{name:'로그인',exact:true}).click();await dialog().locator('[name="login_id"]').fill('admin');await dialog().locator('[name="password"]').fill(process.env.E2E_ADMIN_PASSWORD||'admin1234!');await submit('로그인');await closed();
@@ -54,9 +61,9 @@ const errors=[];
     const bd=biz.getByRole('dialog');await bd.locator('[name="member_type"]').selectOption('BUSINESS');
     for(const [name,value] of Object.entries({login_id:'biz'+run,password:'password123!',name:'사업자 검증',phone:'010-3333-4444',email:'biz'+run+'@example.com',biz_reg_no:run,biz_name:'E2E 카페 '+run,ceo_name:'대표 검증'}))await bd.locator(`[name="${name}"]`).fill(value);
     await bd.getByRole('button',{name:'가입하기',exact:true}).click();await bd.waitFor({state:'hidden'});await biz.getByText('승인 대기',{exact:true}).waitFor();
-    await biz.locator('#nav a[href="#beans"]').click();const eth=biz.locator('.bean-card').filter({has:biz.getByRole('heading',{name:'에티오피아 예가체프',exact:true})});await eth.getByText('55원',{exact:false}).waitFor();assert.equal(await eth.getByText('사업자 가격',{exact:false}).count(),0);
+    await biz.locator('#nav a[href="#beans"]').click();const eth=biz.locator('.bean-card').filter({has:biz.getByRole('heading',{name:'에티오피아 예가체프',exact:true})});const findBean=()=>search(biz,'#bean-filter','검색','에티오피아 예가체프',eth);await findBean();await eth.getByText('55원',{exact:false}).waitFor();assert.equal(await eth.getByText('사업자 가격',{exact:false}).count(),0);
     await page.getByRole('button',{name:'사업자 승인',exact:true}).click();const businessRow=page.locator('tr').filter({hasText:'E2E 카페 '+run});await businessRow.getByRole('button',{name:'승인',exact:true}).click();await businessRow.waitFor({state:'hidden'});
-    await biz.reload();await eth.getByText('45원',{exact:false}).waitFor();await eth.getByText('사업자 가격',{exact:false}).waitFor();assert.equal(await biz.locator('#nav a[href="#admin"]').count(),0);
+    await biz.reload();await findBean();await eth.getByText('45원',{exact:false}).waitFor();await eth.getByText('사업자 가격',{exact:false}).waitFor();assert.equal(await biz.locator('#nav a[href="#admin"]').count(),0);
     await page.getByRole('button',{name:'주문 관리',exact:true}).click();
     for(const name of ['상품 준비 처리','배송 중 처리','배송 완료 처리']){const row=page.locator('tr').filter({hasText:orderNo});await row.getByRole('button',{name,exact:true}).click();await submit('확인');await closed();}
     await page.locator('tr').filter({hasText:orderNo}).getByText('배송 완료',{exact:true}).waitFor();
@@ -67,7 +74,7 @@ const errors=[];
     const beanRow=page.locator('tr').filter({hasText:'E2E 원두 '+run});await beanRow.getByRole('button',{name:'상품 수정'}).click();await dialog().getByLabel('판매 상태',{exact:true}).selectOption('ENDED');await submit('상품 저장');await closed();await beanRow.getByText('단종',{exact:true}).waitFor();
     await biz.locator('#nav a[href="#account"]').click();await biz.locator('#profile-form [name="name"]').fill('사업자 정보 변경');await biz.getByRole('button',{name:'내 정보 저장',exact:true}).click();await biz.locator('#auth').getByText('사업자 정보 변경님',{exact:true}).waitFor();
     await biz.locator('#business-form [name="biz_name"]').fill('E2E 재신청 '+run);await biz.getByRole('button',{name:'사업자 정보 재신청',exact:true}).click();await biz.getByText('승인 대기',{exact:true}).waitFor();
-    await biz.locator('#nav a[href="#beans"]').click();await eth.getByText('55원',{exact:false}).waitFor();assert.equal(await eth.getByText('사업자 가격',{exact:false}).count(),0);
+    await biz.locator('#nav a[href="#beans"]').click();await findBean();await eth.getByText('55원',{exact:false}).waitFor();assert.equal(await eth.getByText('사업자 가격',{exact:false}).count(),0);
     await bizContext.close();
     await page.setViewportSize({width:390,height:844});await navigate('beans');await page.screenshot({path:path.join(output,'mobile-beans.png'),fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false,'mobile horizontal overflow');
