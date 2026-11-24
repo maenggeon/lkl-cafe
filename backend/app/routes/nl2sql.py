@@ -81,11 +81,13 @@ GLOSSARY = '''[개수]
 - 순위 기준이 없는 추천, 목록, 검색, 집계 질문은 개수를 제한하지 않는다. 예: 산미 있는 원두 추천
 [상태]
 - 판매 중 → status = 'SELLING' AND is_soldout = 0, 판매 중지 → status = 'PAUSED', 품절 → is_soldout = 1
-- 원두 조회에는 순위·가격·추천 질문도 판매 중 조건을 붙인다. 예: 제일 비싼 원두 3개 → WHERE status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g DESC LIMIT 3
+- 판매 중 조건은 원두 목록을 직접 조회하는 질문에만 붙인다 (순위·가격·추천 질문 포함). 예: 제일 비싼 원두 3개 → WHERE status = 'SELLING' AND is_soldout = 0 ORDER BY price_per_g DESC LIMIT 3
+- 레시피 질문, 레시피 배합 집계, 조인 통계에는 판매 중 조건을 붙이지 않는다.
 - 예외 1: 질문에 특정 원두·레시피 이름이 직접 나올 때만 판매 중 조건을 붙이지 않는다 (예: 파나마 게이샤). 국가·가공·로스팅 같은 조건이나 가격 순위는 이름이 아니다.
 - 예외 2: "품절된 원두", "판매 중지된 원두", "지금 주문 못 하는 원두"처럼 판매 중이 아닌 원두를 직접 묻는 질문은 판매 중 조건을 붙이지 않는다. 예: 지금 주문 못 하는 원두 → WHERE status <> 'SELLING' OR is_soldout = 1
 [정렬 기준]
 - "인기", "많이 찾는"은 popularity_score 기준으로 정렬한다.
+- "많이 쓰인 원두"는 그 원두를 사용한 레시피 수(COUNT) 기준으로 정렬한다.
 [기간] (주문 뷰의 ordered_at에 적용)
 - "최근 N일", "최근 N개월", "이번 달" 등 기간은 CURDATE() 기준으로 계산한다. 예: 최근 30일 → ordered_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
 - 기간 숫자 없이 "최근"만 있으면 최근 14일로 본다. 예: 최근 매출 → ordered_at >= DATE_SUB(CURDATE(), INTERVAL 14 DAY)
