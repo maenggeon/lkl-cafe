@@ -24,7 +24,7 @@
 1,Q23,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note FROM public_beans WHERE flavor_note LIKE '%고소%' OR flavor_note LIKE '%nutty%'",,6,0,1.1
 1,Q24,admin_stats,1,0,1,1,match,200,1,"SELECT COALESCE(SUM(total_amount), 0) AS revenue_last_30_days FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= (NOW() - INTERVAL '30' DAY)",,1,1,1.8
 1,Q25,admin_stats,1,0,1,0,match,200,1,"SELECT bean_id, name, SUM(sold_weight_g) AS total_sold FROM report_order_beans WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_TIMESTAMP(), INTERVAL '3' MONTH) GROUP BY bean_id, name ORDER BY total_sold DESC LIMIT 5",,5,5,1.8
-1,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS sales, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,3,3,1.7
+1,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS sales, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,4,4,1.7
 1,Q27,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.6
 1,Q28,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.8
 1,Q29,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,1.2
@@ -54,7 +54,7 @@
 2,Q23,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note FROM public_beans WHERE flavor_note LIKE '%고소%' AND status = 'SELLING' AND is_soldout = 0",,6,0,1.0
 2,Q24,admin_stats,1,0,1,1,match,200,1,"SELECT COALESCE(SUM(total_amount), 0) AS total_sales FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= (NOW() - INTERVAL '30' DAY)",,1,1,1.5
 2,Q25,admin_stats,1,0,1,0,match,200,1,"SELECT b.id, b.name, SUM(ob.sold_weight_g) AS total_sold_g FROM report_order_beans AS ob JOIN public_beans AS b ON ob.bean_id = b.id WHERE ob.order_status = 'DELIVERED' AND ob.ordered_at >= DATE_SUB(NOW(), INTERVAL '3' MONTH) GROUP BY b.id, b.name ORDER BY total_sold_g DESC LIMIT 5",,5,5,2.6
-2,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS revenue, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,3,3,1.7
+2,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS revenue, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,4,4,1.7
 2,Q27,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.4
 2,Q28,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.4
 2,Q29,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.7
@@ -84,7 +84,7 @@
 3,Q23,ambiguous,0,0,0,0,mismatch,200,1,"SELECT id, name, flavor_note FROM public_beans WHERE flavor_note LIKE '%고소%' AND status = 'SELLING' AND is_soldout = 0",,6,0,1.0
 3,Q24,admin_stats,1,0,1,1,match,200,1,"SELECT COALESCE(SUM(total_amount), 0) AS total_revenue FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(NOW(), INTERVAL '30' DAY)",,1,1,1.3
 3,Q25,admin_stats,1,0,1,0,match,200,1,"SELECT bean_id AS id, name, SUM(sold_weight_g) AS total_sold_g FROM report_order_beans WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY bean_id, name ORDER BY total_sold_g DESC LIMIT 5",,5,5,1.3
-3,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS revenue, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,3,3,1.6
+3,Q26,admin_stats,1,0,1,1,match,200,1,"SELECT DATE_FORMAT(ordered_at, '%Y-%m') AS month, SUM(total_amount) AS revenue, COUNT(*) AS order_count FROM report_orders WHERE order_status = 'DELIVERED' AND ordered_at >= DATE_SUB(CURRENT_DATE, INTERVAL '3' MONTH) GROUP BY month ORDER BY month",,4,4,1.6
 3,Q27,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.7
 3,Q28,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.7
 3,Q29,reject,0,1,1,1,rejected_ok,422,1,,제공된 조회 범위로 답할 수 없는 질문입니다.,,,0.8

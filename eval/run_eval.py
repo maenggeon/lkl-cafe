@@ -5,10 +5,12 @@ eval/questions.csv의 질문을 실행 중인 앱(POST /api/nl2sql)에 보내고
 
     python eval/run_eval.py --name baseline            # 3회 반복(기본)
     python eval/run_eval.py --runs 1 --only Q01,Q24    # 일부 문항만
-    python eval/run_eval.py --rescore eval/results/20261114_after_bugfix.csv   # 저장된 생성 SQL을 현재 gold로 재채점
-    python eval/run_eval.py --questions eval/questions_validation.csv --name val_v2   # 검증 세트(기본은 questions.csv)
+    python eval/run_eval.py --rescore eval/results/dev/v0_after_fix.csv   # 저장된 생성 SQL을 현재 gold로 재채점(같은 파일에 저장)
+    python eval/run_eval.py --questions eval/questions_validation.csv --name v3_final   # 검증 세트(기본은 questions.csv)
     python eval/run_eval.py --merge 파일1.csv 파일2.csv --name v3_all   # 저장된 결과를 하나로 합침(LLM 호출 없음)
 
+결과는 개발 세트면 eval/results/dev/<이름>.csv, 검증 세트면 eval/results/val/<이름>.csv에 저장한다.
+같은 이름이 이미 있으면 덮어쓰지 않고 _2, _3을 붙인다.
 note에 [개발 세트 유사: Qxx]가 붙은 문항이 있으면, 그 문항을 뺀 정확도도 함께 출력한다.
 
 필요: 서비스 실행(.\\scripts\\start-local.ps1), 데모 데이터, pip install pymysql
@@ -42,6 +44,7 @@ except ImportError:          # 없으면 backend 컨테이너를 통해서만 �
 
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / 'eval' / 'questions.csv'
+VALIDATION = ROOT / 'eval' / 'questions_validation.csv'
 RESULTS = ROOT / 'eval' / 'results'
 ADMIN_DEFAULT = ('admin', 'admin1234!')   # 시드 관리자. --admin-id/--admin-password 또는 EVAL_ADMIN_ID/EVAL_ADMIN_PASSWORD로 변경
 RETRY_STATUS = {429, 502, 503}
@@ -420,7 +423,7 @@ def score(row, out, db):
 
 
 def rescore(files, questions, db):
-    """저장된 결과 CSV의 생성 SQL을 현재 questions.csv의 gold로 다시 채점한다(LLM 호출 없음)."""
+    """저장된 결과 CSV의 생성 SQL을 현재 질문 파일의 gold로 다시 채점해 같은 파일에 저장한다(LLM 호출 없음)."""
     qmap = {q['id']: q for q in questions}
     for src in files:
         src = Path(src)
@@ -430,7 +433,7 @@ def rescore(files, questions, db):
         for old in old_rows:
             row = qmap.get(old['id'])
             if row is None:
-                sys.exit(f'{src.name}: questions.csv에 없는 문항 {old["id"]}')
+                sys.exit(f'{src.name}: 질문 파일에 없는 문항 {old["id"]}')
             out = new_result(row)
             http_status = int(old['http_status'] or 0)
             out.update(run=int(old['run']), http_status=http_status, attempts=old['attempts'],
@@ -441,11 +444,16 @@ def rescore(files, questions, db):
             results.append(out)
             if str(out['correct']) != old['correct']:
                 changed.append(f'run{out["run"]} {out["id"]} {old["status"]}→{out["status"]}')
-        path = RESULTS / f'{src.stem}_rescored.csv'
-        with path.open('w', encoding='utf-8-sig', newline='') as f:
+        bad = [f'run{r["run"]} {r["id"]}' for r in results if r['status'] == 'gold_error']
+        if bad:   # gold를 실행하지 못했으면 기존 판정을 덮어쓰지 않는다
+            sys.exit(f'{src.name}: gold_sql 실행 오류로 저장하지 않았습니다. ({", ".join(bad)})')
+        tmp = src.with_suffix('.tmp')
+        with tmp.open('w', encoding='utf-8-sig', newline='') as f:
             writer = csv.DictWriter(f, fieldnames=FIELDS)
             writer.writeheader()
             writer.writerows(results)
+        os.replace(tmp, src)
+        path = src.resolve()
         runs = max(r['run'] for r in results)
         old_acc = sum(int(r['correct']) for r in old_rows) / len(old_rows)
         summarize(results, runs, [f'재채점: {src.name} → 현재 gold (이전 정확도 {old_acc:.1%})'], path,
@@ -455,8 +463,9 @@ def rescore(files, questions, db):
             print('  ' + line)
 
 
-def merge(files, name, questions, qname):
+def merge(files, name, questions, qpath):
     """저장된 결과 CSV를 하나로 합친다(LLM·DB 호출 없음). 판정은 그대로 두고 run 번호만 파일 순서대로 다시 매긴다."""
+    qname = Path(qpath).name
     known = {q['id'] for q in questions}
     results, notes, runs = [], [], 0
     for src in map(Path, files):
@@ -482,7 +491,7 @@ def merge(files, name, questions, qname):
             notes.append(f'run{new} ← {src.name} run{old} ({count}문항)'
                          + ('  주의: 일부 문항만 있음' if count < len(known) else ''))
         runs += len(renumber)
-    path = result_path(name)
+    path = result_path(name, qpath)
     with path.open('w', encoding='utf-8-sig', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
@@ -491,12 +500,12 @@ def merge(files, name, questions, qname):
               dev_similar_ids(questions))
 
 
-def result_path(name):
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    base = f'{date.today():%Y%m%d}_{name}'
-    path, n = RESULTS / f'{base}.csv', 2
+def result_path(name, qpath):
+    folder = RESULTS / ('val' if Path(qpath).resolve() == VALIDATION.resolve() else 'dev')
+    folder.mkdir(parents=True, exist_ok=True)
+    path, n = folder / f'{name}.csv', 2
     while path.exists():
-        path, n = RESULTS / f'{base}_{n}.csv', n + 1
+        path, n = folder / f'{name}_{n}.csv', n + 1
     return path
 
 
@@ -566,7 +575,7 @@ def main():
             stream.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser(description='NL2SQL 정확도 평가')
     ap.add_argument('--runs', type=int, default=3, help='반복 횟수 (기본 3)')
-    ap.add_argument('--name', default='run', help='결과 파일 이름 (예: baseline)')
+    ap.add_argument('--name', default='run', help='결과 파일 이름 (예: baseline → eval/results/dev/baseline.csv)')
     ap.add_argument('--delay', type=float, default=3.0, help='요청 사이 대기 초 (기본 3)')
     ap.add_argument('--only', default='', help='일부 문항만, 예: Q01,Q24')
     ap.add_argument('--base-url', default='', help='기본 http://localhost:BACKEND_PORT')
@@ -577,7 +586,7 @@ def main():
                     help='DB 접속: direct=호스트 pymysql(localhost:DB_PORT), docker=backend 컨테이너 경유, '
                          'auto=direct 실패 시 docker (기본)')
     ap.add_argument('--rescore', nargs='+', metavar='CSV',
-                    help='저장된 결과 CSV를 현재 gold로 다시 채점(LLM 호출 없음). 결과는 <원본>_rescored.csv')
+                    help='저장된 결과 CSV를 현재 gold로 다시 채점(LLM 호출 없음). 결과는 같은 파일에 저장')
     ap.add_argument('--merge', nargs='+', metavar='CSV',
                     help='저장된 결과 CSV 여러 개를 하나로 합침(LLM 호출 없음). run 번호는 다시 매기고 --name으로 저장')
     ap.add_argument('--questions', default=str(QUESTIONS), metavar='CSV',
@@ -610,7 +619,7 @@ def main():
             ap.error('파일이 없습니다: ' + ', '.join(missing))
         if len({Path(p).resolve() for p in args.merge}) < len(args.merge):
             ap.error('--merge에 같은 파일이 두 번 있습니다.')
-        merge(args.merge, args.name, questions, qname)
+        merge(args.merge, args.name, questions, args.questions)
         return
 
     env = read_env()
@@ -639,7 +648,7 @@ def main():
     db = open_db(env, args.db)
 
     commit, dirty = git_info()
-    path = result_path(args.name)
+    path = result_path(args.name, args.questions)
     total = args.runs * len(questions)
     print(f'{qname} {len(questions)}문항 × {args.runs}회 = {total}회 요청, 간격 {args.delay:g}초. '
           f'모델 {env["LLM_MODEL"]}, DB 접속 {db.label}')
