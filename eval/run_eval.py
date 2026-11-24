@@ -7,6 +7,7 @@ eval/questions.csv의 질문을 실행 중인 앱(POST /api/nl2sql)에 보내고
     python eval/run_eval.py --runs 1 --only Q01,Q24    # 일부 문항만
     python eval/run_eval.py --rescore eval/results/20261114_after_bugfix.csv   # 저장된 생성 SQL을 현재 gold로 재채점
     python eval/run_eval.py --questions eval/questions_validation.csv --name val_v2   # 검증 세트(기본은 questions.csv)
+    python eval/run_eval.py --merge 파일1.csv 파일2.csv --name v3_all   # 저장된 결과를 하나로 합침(LLM 호출 없음)
 
 note에 [개발 세트 유사: Qxx]가 붙은 문항이 있으면, 그 문항을 뺀 정확도도 함께 출력한다.
 
@@ -454,6 +455,42 @@ def rescore(files, questions, db):
             print('  ' + line)
 
 
+def merge(files, name, questions, qname):
+    """저장된 결과 CSV를 하나로 합친다(LLM·DB 호출 없음). 판정은 그대로 두고 run 번호만 파일 순서대로 다시 매긴다."""
+    known = {q['id'] for q in questions}
+    results, notes, runs = [], [], 0
+    for src in map(Path, files):
+        with src.open(encoding='utf-8-sig', newline='') as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+        if reader.fieldnames != FIELDS:
+            sys.exit(f'{src.name}: 결과 파일 형식이 아닙니다.')
+        if not rows:
+            sys.exit(f'{src.name}: 행이 없습니다.')
+        renumber, seen = {}, set()
+        for row in rows:
+            if row['id'] not in known:
+                sys.exit(f'{src.name}: {qname}에 없는 문항 {row["id"]}')
+            if (row['run'], row['id']) in seen:
+                sys.exit(f'{src.name}: run{row["run"]} {row["id"]} 행이 중복됩니다.')
+            seen.add((row['run'], row['id']))
+            renumber.setdefault(row['run'], runs + len(renumber) + 1)
+            row.update(run=renumber[row['run']], correct=int(row['correct']), strict=int(row['strict']))
+            results.append(row)
+        for old, new in renumber.items():
+            count = sum(r['run'] == new for r in results)
+            notes.append(f'run{new} ← {src.name} run{old} ({count}문항)'
+                         + ('  주의: 일부 문항만 있음' if count < len(known) else ''))
+        runs += len(renumber)
+    path = result_path(name)
+    with path.open('w', encoding='utf-8-sig', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows(results)
+    summarize(results, runs, [f'합치기: 파일 {len(files)}개, 질문 파일 {qname}', *notes], path,
+              dev_similar_ids(questions))
+
+
 def result_path(name):
     RESULTS.mkdir(parents=True, exist_ok=True)
     base = f'{date.today():%Y%m%d}_{name}'
@@ -516,10 +553,11 @@ def summarize(results, runs, header, path, exclude=frozenset()):
     per_q = defaultdict(int)
     for r in results:
         per_q[r['id']] += r['correct']
+    asked = Counter(r['id'] for r in results)   # 일부 문항만 있는 run을 합치면 문항마다 측정 횟수가 다를 수 있다
     print('\n문항별 정답 횟수:')
     ids = list(dict.fromkeys(r['id'] for r in results))
     for i in range(0, len(ids), 6):
-        print('  ' + '  '.join(f'{q} {per_q[q]}/{runs}' for q in ids[i:i + 6]))
+        print('  ' + '  '.join(f'{q} {per_q[q]}/{asked[q]}' for q in ids[i:i + 6]))
 
 
 def main():
@@ -540,6 +578,8 @@ def main():
                          'auto=direct 실패 시 docker (기본)')
     ap.add_argument('--rescore', nargs='+', metavar='CSV',
                     help='저장된 결과 CSV를 현재 gold로 다시 채점(LLM 호출 없음). 결과는 <원본>_rescored.csv')
+    ap.add_argument('--merge', nargs='+', metavar='CSV',
+                    help='저장된 결과 CSV 여러 개를 하나로 합침(LLM 호출 없음). run 번호는 다시 매기고 --name으로 저장')
     ap.add_argument('--questions', default=str(QUESTIONS), metavar='CSV',
                     help='질문 파일 (기본 eval/questions.csv, 예: eval/questions_validation.csv)')
     args = ap.parse_args()
@@ -547,6 +587,8 @@ def main():
         ap.error(f'질문 파일이 없습니다: {args.questions}')
     questions = load_questions(args.questions)
     qname = Path(args.questions).name
+    if args.rescore and args.merge:
+        ap.error('--rescore와 --merge는 함께 쓸 수 없습니다.')
     if args.rescore:
         missing = [p for p in args.rescore if not Path(p).is_file()]
         if missing:
@@ -562,6 +604,14 @@ def main():
         ap.error('--runs는 1 이상이어야 합니다.')
     if not re.fullmatch(r'[A-Za-z0-9_-]+', args.name):
         ap.error('--name은 영문, 숫자, _, -만 사용할 수 있습니다.')
+    if args.merge:
+        missing = [p for p in args.merge if not Path(p).is_file()]
+        if missing:
+            ap.error('파일이 없습니다: ' + ', '.join(missing))
+        if len({Path(p).resolve() for p in args.merge}) < len(args.merge):
+            ap.error('--merge에 같은 파일이 두 번 있습니다.')
+        merge(args.merge, args.name, questions, qname)
+        return
 
     env = read_env()
     base_url = args.base_url or f'http://localhost:{env["BACKEND_PORT"]}'
