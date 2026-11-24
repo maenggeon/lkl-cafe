@@ -1,6 +1,6 @@
 """발표 시연용 데모 데이터 SQL 생성기.
 
-    python db/demo/generate_demo.py      # → db/demo/demo_data.sql
+    python db/demo/generate_demo.py      # → db/init/05_demo_data.sql
 
 표준 라이브러리만 사용한다. 고정 시드를 쓰므로 몇 번을 실행해도 같은 SQL이 나온다.
 가격 스냅샷은 backend/app/routes/pricing.py 의 quote() 계산식을 그대로 따른다.
@@ -13,7 +13,7 @@ import uuid
 
 SEED = 20261111
 PASSWORD = 'demo1234!'
-OUT = Path(__file__).with_name('demo_data.sql')
+OUT = Path(__file__).resolve().parents[1] / 'init' / '05_demo_data.sql'
 rng = random.Random(SEED)
 D = Decimal
 
@@ -290,7 +290,7 @@ def build():
     out = []
     w = out.append
     w('-- 발표 시연용 데모 데이터. db/demo/generate_demo.py 가 생성한 파일이므로 직접 수정하지 마세요.')
-    w('-- 적재: .\\scripts\\load-demo.ps1   (다시 실행하면 기존 데모 데이터를 지우고 새로 넣습니다)')
+    w('-- DB를 처음 만들 때 자동으로 실행된다. 다시 넣기: .\\scripts\\load-demo.ps1 (기존 데모 데이터를 지우고 새로 넣습니다)')
     w(f'-- 데모 계정 비밀번호: {PASSWORD}')
     w('SET NAMES utf8mb4;')
     w("SET time_zone = '+09:00';")

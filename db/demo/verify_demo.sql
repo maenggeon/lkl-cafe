@@ -28,7 +28,7 @@ checks (seq, item, expected, actual) AS (
   UNION ALL SELECT  6, '좋아요 (데모 회원이 누른 것)',      '150',  (SELECT COUNT(*) FROM RecipeLike l JOIN demo_members m ON m.id = l.member_id)
   UNION ALL SELECT  7, '주문',                             '100',  (SELECT COUNT(*) FROM demo_orders)
   UNION ALL SELECT  8, '배송완료 주문 (50건 이상)',         '>=50', (SELECT COUNT(*) FROM demo_orders WHERE order_status = 'DELIVERED')
-  UNION ALL SELECT  9, '90일보다 오래된 주문',              '0',    (SELECT COUNT(*) FROM demo_orders WHERE ordered_at < NOW() - INTERVAL 91 DAY)
+  UNION ALL SELECT  9, '주문 간격(처음~마지막)이 91일을 넘음',  '0',    (SELECT MAX(ordered_at) > MIN(ordered_at) + INTERVAL 91 DAY FROM demo_orders)
   UNION ALL SELECT 10, '배합 합계 100% 아님 / 원두 2~4종 아님', '0', (SELECT COUNT(*) FROM (SELECT rc.recipe_id FROM RecipeComposition rc JOIN demo_recipes r ON r.id = rc.recipe_id
                                                                           GROUP BY rc.recipe_id HAVING SUM(rc.ratio) <> 100 OR COUNT(*) NOT BETWEEN 2 AND 4) x)
   UNION ALL SELECT 11, '비공개·차단 레시피의 좋아요',        '0',    (SELECT COUNT(*) FROM RecipeLike l JOIN demo_recipes r ON r.id = l.recipe_id WHERE r.visibility <> 'PUBLIC')

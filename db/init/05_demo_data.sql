@@ -1,5 +1,5 @@
 -- 발표 시연용 데모 데이터. db/demo/generate_demo.py 가 생성한 파일이므로 직접 수정하지 마세요.
--- 적재: .\scripts\load-demo.ps1   (다시 실행하면 기존 데모 데이터를 지우고 새로 넣습니다)
+-- DB를 처음 만들 때 자동으로 실행된다. 다시 넣기: .\scripts\load-demo.ps1 (기존 데모 데이터를 지우고 새로 넣습니다)
 -- 데모 계정 비밀번호: demo1234!
 SET NAMES utf8mb4;
 SET time_zone = '+09:00';
