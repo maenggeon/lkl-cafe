@@ -49,7 +49,7 @@ def validate_sql(sql, admin=False):
     if not tables or len(tables)>6 or any(t.db or t.catalog or t.name.lower() not in allowed for t in tables):
         raise APIError('허용된 조회 뷰만 사용할 수 있습니다.',422)
     for func in tree.find_all(exp.Func):
-        if isinstance(func, (exp.Connector, exp.Case)):
+        if isinstance(func,(exp.Connector,exp.Case)):
             continue
         name = func.name.upper() if isinstance(func,exp.Anonymous) else func.sql_name().upper()
         if name not in FUNCTIONS:
@@ -67,11 +67,10 @@ def is_safe_select(sql):
         return False
 
 
-# 맛 표현 사전: (질문 표현, 해석). 프롬프트의 [맛 표현] 규칙으로 들어간다.
 FLAVOR_RULES = (
-    ('"산미", "새콤한", "상큼한"', 'flavor_note에 레몬, 자몽, 라임, 베르가못, 크랜베리, 블랙커런트 중 하나라도 있는 원두'),
-    ('"고소한"', 'flavor_note에 견과, 아몬드, 땅콩, 헤이즐넛 중 하나라도 있는 원두'),
-    ('"진한", "쌉쌀한", "묵직한"', "roast_level이 '미디엄다크' 또는 '다크'"),
+    ('"산미", "새콤한", "상큼한"','flavor_note에 레몬, 자몽, 라임, 베르가못, 크랜베리, 블랙커런트 중 하나라도 있는 원두'),
+    ('"고소한"','flavor_note에 견과, 아몬드, 땅콩, 헤이즐넛 중 하나라도 있는 원두'),
+    ('"진한", "쌉쌀한", "묵직한"',"roast_level이 '미디엄다크' 또는 '다크'"),
 )
 GLOSSARY = '''[개수]
 - "제일", "가장"으로 하나를 묻는데 개수가 없으면 LIMIT 대신 최댓값·최솟값과 같은 행을 전부 보여준다 (동점 포함). 예: 제일 싼 원두 → WHERE price_per_g = (SELECT MIN(price_per_g) FROM public_beans WHERE 같은 조건). 집계 값은 HAVING으로 비교한다.
@@ -104,7 +103,6 @@ ADMIN_VALUE_COLUMNS = (('report_orders','order_status'),)
 
 
 def value_lists(admin=False):
-    """WHERE 조건에 쓰일 컬럼의 실제 값을 읽기 전용 연결로 가져온다. 주문 뷰 값은 관리자만. 실패하면 빈 dict."""
     try:
         conn = get_readonly_db()
     except pymysql.MySQLError:
@@ -172,7 +170,7 @@ def nl2sql():
     try:
         sql = validate_sql(generated,admin)
     except APIError as error:
-        error.extra = {'sql':generated}   # 거절된 SQL도 응답에 담아 원인을 확인할 수 있게 한다
+        error.extra = {'sql':generated}
         raise
     conn = get_readonly_db()
     try:

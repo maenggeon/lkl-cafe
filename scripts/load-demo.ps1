@@ -1,7 +1,4 @@
 ﻿param([switch]$VerifyOnly, [switch]$Remove)
-# 실행 중인 DB 컨테이너에 데모 데이터(db/demo/demo_data.sql)를 넣고 검증 결과를 출력한다.
-# 다시 실행하면 기존 데모 데이터(login_id 'demo_' 회원, bean_code 'D-' 원두)를 지우고 새로 넣는다.
-# -Remove: 데모 데이터만 지운다. -VerifyOnly: 검증만 한다.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $previousEncoding = [Console]::OutputEncoding
@@ -15,7 +12,6 @@ try {
         # PowerShell 5.1 파이프는 한글을 깨뜨리므로 파일을 컨테이너에 복사한 뒤 컨테이너 안에서 실행한다.
         & docker compose cp "db/demo/$File" "db:/tmp/$File" | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "$File 을 컨테이너로 복사하지 못했습니다." }
-        # 출력은 화면으로만 보내고, 함수의 반환값은 종료 코드 하나만 남긴다.
         & docker compose exec -T db sh -c "MYSQL_PWD=`$MYSQL_PASSWORD mysql --default-character-set=utf8mb4 $Options -u`$MYSQL_USER `$MYSQL_DATABASE < /tmp/$File; status=`$?; rm -f /tmp/$File; exit `$status" | Out-Host
         return $LASTEXITCODE
     }

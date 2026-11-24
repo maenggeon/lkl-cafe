@@ -6,7 +6,6 @@ from flask import request
 
 class APIError(Exception):
     def __init__(self, message, status=400, extra=None):
-        # extra: 오류 응답 JSON에 함께 담을 필드 (예: 거절된 NL2SQL의 sql)
         self.message, self.status, self.extra = message, status, extra or {}
 
 

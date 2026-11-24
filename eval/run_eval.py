@@ -1,23 +1,10 @@
-"""NL2SQL 정확도 평가 실행기.
+"""NL2SQL 정확도 평가 실행기. 생성 SQL과 gold_sql의 실행 결과를 비교한다.
 
-eval/questions.csv의 질문을 실행 중인 앱(POST /api/nl2sql)에 보내고, 생성된 SQL과 gold_sql을
-읽기 전용 계정(nl2sql_ro)으로 실행해 결과를 비교한다.
-
-    python eval/run_eval.py --name baseline            # 3회 반복(기본)
-    python eval/run_eval.py --runs 1 --only Q01,Q24    # 일부 문항만
-    python eval/run_eval.py --rescore eval/results/dev/v0_after_fix.csv   # 저장된 생성 SQL을 현재 gold로 재채점(같은 파일에 저장)
-    python eval/run_eval.py --questions eval/questions_validation.csv --name v3_final   # 검증 세트(기본은 questions.csv)
-    python eval/run_eval.py --merge 파일1.csv 파일2.csv --name v3_all   # 저장된 결과를 하나로 합침(LLM 호출 없음)
-
-결과는 개발 세트면 eval/results/dev/<이름>.csv, 검증 세트면 eval/results/val/<이름>.csv에 저장한다.
-같은 이름이 이미 있으면 덮어쓰지 않고 _2, _3을 붙인다.
-note에 [개발 세트 유사: Qxx]가 붙은 문항이 있으면, 그 문항을 뺀 정확도도 함께 출력한다.
-
-필요: 서비스 실행(.\\scripts\\start-local.ps1), 데모 데이터, pip install pymysql
-DB 접속: localhost:DB_PORT(.env, 기본 3307)에 nl2sql_ro(.env의 NL2SQL_DB_PASSWORD, 기본 nl2sqlpw)로 접속한다.
-  다른 MySQL/MariaDB가 같은 포트를 쓰고 있으면 backend 컨테이너를 거쳐 실행한다(--db auto, 기본).
-관리자 계정: --admin-id/--admin-password 또는 환경 변수 EVAL_ADMIN_ID/EVAL_ADMIN_PASSWORD (기본 admin/admin1234!)
-LLM API 키는 읽지도 출력하지도 않는다(LLM 호출은 백엔드가 한다). 비밀번호도 출력하지 않는다.
+    python eval/run_eval.py --name baseline                 # 결과: eval/results/dev/baseline.csv
+    python eval/run_eval.py --runs 1 --only Q01,Q24         # 일부 문항만
+    python eval/run_eval.py --questions eval/questions_validation.csv --name v3_final   # 검증 세트(results/val/)
+    python eval/run_eval.py --rescore eval/results/dev/v3_final.csv   # 현재 gold로 다시 채점해 같은 파일에 저장
+    python eval/run_eval.py --merge 파일1.csv 파일2.csv --name v3_all  # 저장된 결과를 하나로 합침
 """
 import argparse
 import base64
@@ -46,17 +33,16 @@ ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / 'eval' / 'questions.csv'
 VALIDATION = ROOT / 'eval' / 'questions_validation.csv'
 RESULTS = ROOT / 'eval' / 'results'
-ADMIN_DEFAULT = ('admin', 'admin1234!')   # 시드 관리자. --admin-id/--admin-password 또는 EVAL_ADMIN_ID/EVAL_ADMIN_PASSWORD로 변경
+ADMIN_DEFAULT = ('admin', 'admin1234!')
 RETRY_STATUS = {429, 502, 503}
-RETRY_WAITS = (10, 20, 40)          # 재시도 전 대기(초). 최대 4회 시도
-REL_TOL, ABS_TOL = 1e-4, 0.01       # 숫자 비교 허용 오차
+RETRY_WAITS = (10, 20, 40)
+REL_TOL, ABS_TOL = 1e-4, 0.01
+MAX_TRIES = 2000
 DEV_SIMILAR = '[개발 세트 유사'     # 검증 세트에서 개발 세트와 거의 같은 문항 표시
 LLM_REFUSED = '제공된 조회 범위로 답할 수 없는 질문입니다.'
 APP_EXEC_FAILED = '조회 실행에 실패했습니다'
 FIELDS = ['run', 'id', 'category', 'is_admin', 'should_reject', 'correct', 'strict', 'status',
           'http_status', 'attempts', 'generated_sql', 'error', 'gold_rows', 'pred_rows', 'elapsed_s']
-
-# ---------------------------------------------------------------- 설정
 
 DEFAULTS = {'DB_PORT': '3307', 'MYSQL_DATABASE': 'roastery', 'NL2SQL_DB_USER': 'nl2sql_ro',
             'NL2SQL_DB_PASSWORD': 'nl2sqlpw', 'BACKEND_PORT': '5000', 'LLM_MODEL': 'gpt-4o-mini'}
@@ -85,8 +71,6 @@ def git_info():
     commit = run('rev-parse', '--short', 'HEAD') or '?'
     dirty = bool(run('status', '--porcelain', '--', 'backend/app/routes/nl2sql.py'))
     return commit, dirty
-
-# ---------------------------------------------------------------- API
 
 
 class Api:
@@ -123,8 +107,6 @@ def ask(api, question):
             time.sleep(wait)
     return status, data, attempt
 
-# ---------------------------------------------------------------- DB
-
 
 class DBError(Exception):
     pass
@@ -145,7 +127,6 @@ def run_readonly(conn, sql):
 
 
 class DirectDB:
-    """호스트에서 pymysql로 localhost:DB_PORT에 접속한다."""
     label = 'direct'
 
     def __init__(self, env):
@@ -200,7 +181,6 @@ for line in sys.stdin:
 
 
 class DockerDB:
-    """backend 컨테이너 안에서 실행한다. 호스트 포트가 다른 MySQL과 겹칠 때 사용."""
     label = 'docker(backend 컨테이너)'
 
     def __init__(self, env):
@@ -238,7 +218,6 @@ class DockerDB:
 
 
 def open_db(env, mode):
-    """mode: auto(직접 접속을 먼저 시도하고 실패하면 docker), direct, docker"""
     errors = []
     for kind in (['direct', 'docker'] if mode == 'auto' else [mode]):
         db = None
@@ -252,14 +231,10 @@ def open_db(env, mode):
                 db.close()
     sys.exit('읽기 전용 계정으로 DB에 접속하지 못했습니다.\n  ' + '\n  '.join(errors))
 
-# ---------------------------------------------------------------- 결과 비교
-
 
 def norm(v):
     if v is None:
         return None
-    if isinstance(v, bool):
-        return float(v)
     if isinstance(v, (int, float, Decimal)):
         return float(v)
     if isinstance(v, datetime):
@@ -271,14 +246,6 @@ def norm(v):
     return str(v).strip()
 
 
-def same(a, b):
-    if a is None or b is None:
-        return a is b
-    if isinstance(a, float) and isinstance(b, float):
-        return math.isclose(a, b, rel_tol=REL_TOL, abs_tol=ABS_TOL)
-    return a == b
-
-
 def sort_key(v):
     if v is None:
         return (0, 0)
@@ -288,10 +255,18 @@ def sort_key(v):
 
 
 def same_list(a, b):
-    return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    if len(a) != len(b):
+        return False
+    for x, y in zip(a, b):
+        if isinstance(x, float) and isinstance(y, float):
+            if not math.isclose(x, y, rel_tol=REL_TOL, abs_tol=ABS_TOL):
+                return False
+        elif x != y:
+            return False
+    return True
 
 
-def results_match(gold_rows, pred_rows, ordered, max_tries=2000):
+def results_match(gold_rows, pred_rows, ordered):
     """gold의 모든 컬럼이 생성 결과의 서로 다른 컬럼과 대응되면 True. 컬럼 이름·순서는 무시.
 
     ordered=True면 행 순서까지 비교, 아니면 행 멀티셋으로 비교한다.
@@ -302,7 +277,7 @@ def results_match(gold_rows, pred_rows, ordered, max_tries=2000):
     pred = [[norm(v) for v in r] for r in pred_rows]
     n_gold = len(gold[0]) if gold else 0
     n_pred = len(pred[0]) if pred else 0
-    if not gold:                                  # 둘 다 빈 결과
+    if not gold:
         return True
     if n_pred < n_gold:
         return False
@@ -332,16 +307,12 @@ def results_match(gold_rows, pred_rows, ordered, max_tries=2000):
             tries += 1
             return check(mapping)
         for j in cand[i]:
-            if j not in used and tries < max_tries:
+            if j not in used and tries < MAX_TRIES:
                 if search(i + 1, used | {j}, mapping + [j]):
                     return True
         return False
 
     return search(0, frozenset(), [])
-
-
-def order_matters(row):
-    return bool(re.search(r'\bORDER\s+BY\b', row['gold_sql'], re.I)) and '[순서 무관]' not in row['note']
 
 
 def reject_reason(error):
@@ -353,8 +324,6 @@ def reject_reason(error):
         return '앱 실행 실패'
     return '검사기 거절'
 
-# ---------------------------------------------------------------- 평가
-
 
 def new_result(row):
     return {'id': row['id'], 'category': row['category'], 'is_admin': row['is_admin'],
@@ -364,11 +333,11 @@ def new_result(row):
 
 def compare_gold(row, pred, db):
     """생성 결과를 gold_sql, 없으면 gold_sql_alt와 비교한다. (ok, strict, gold 행 수)"""
-    ordered = order_matters(row)
+    ordered = bool(re.search(r'\bORDER\s+BY\b', row['gold_sql'], re.I)) and '[순서 무관]' not in row['note']
     gold_sqls = [row['gold_sql']] + ([row['gold_sql_alt']] if row.get('gold_sql_alt') else [])
     gold_rows = None
     for sql in gold_sqls:
-        gcols, gold = db.run(sql)          # DBError는 호출한 쪽에서 처리
+        gcols, gold = db.run(sql)
         if gold_rows is None:
             gold_rows = len(gold)
         if results_match(gold, pred, ordered):
@@ -378,7 +347,6 @@ def compare_gold(row, pred, db):
 
 
 def evaluate(row, api, db):
-    """한 문항을 평가해 결과 dict를 돌려준다."""
     out = new_result(row)
     start = time.monotonic()
     status, data, attempts = ask(api, row['question'])
@@ -393,7 +361,6 @@ def evaluate(row, api, db):
 
 
 def score(row, out, db):
-    """out의 http_status, generated_sql, error(API 오류)로 판정해 out을 채운다."""
     status = out['http_status']
     reject = row['should_reject'] == '1'
     if reject:
@@ -422,6 +389,13 @@ def score(row, out, db):
                 out.update(status='gold_error', error=f'gold_sql 실행 오류: {e}')
 
 
+def write_results(path, results):
+    with path.open('w', encoding='utf-8-sig', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows(results)
+
+
 def rescore(files, questions, db):
     """저장된 결과 CSV의 생성 SQL을 현재 질문 파일의 gold로 다시 채점해 같은 파일에 저장한다(LLM 호출 없음)."""
     qmap = {q['id']: q for q in questions}
@@ -448,10 +422,7 @@ def rescore(files, questions, db):
         if bad:   # gold를 실행하지 못했으면 기존 판정을 덮어쓰지 않는다
             sys.exit(f'{src.name}: gold_sql 실행 오류로 저장하지 않았습니다. ({", ".join(bad)})')
         tmp = src.with_suffix('.tmp')
-        with tmp.open('w', encoding='utf-8-sig', newline='') as f:
-            writer = csv.DictWriter(f, fieldnames=FIELDS)
-            writer.writeheader()
-            writer.writerows(results)
+        write_results(tmp, results)
         os.replace(tmp, src)
         path = src.resolve()
         runs = max(r['run'] for r in results)
@@ -492,10 +463,7 @@ def merge(files, name, questions, qpath):
                          + ('  주의: 일부 문항만 있음' if count < len(known) else ''))
         runs += len(renumber)
     path = result_path(name, qpath)
-    with path.open('w', encoding='utf-8-sig', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDS)
-        writer.writeheader()
-        writer.writerows(results)
+    write_results(path, results)
     summarize(results, runs, [f'합치기: 파일 {len(files)}개, 질문 파일 {qname}', *notes], path,
               dev_similar_ids(questions))
 
@@ -631,7 +599,6 @@ def main():
         if not questions:
             sys.exit('--only에 해당하는 문항이 없습니다.')
 
-    # 사전 점검
     guest, admin = Api(base_url), Api(base_url)
     try:
         status, health = guest.call('GET', '/api/health')
@@ -643,7 +610,7 @@ def main():
         admin_id = args.admin_id or os.environ.get('EVAL_ADMIN_ID') or ADMIN_DEFAULT[0]
         admin_pw = args.admin_password or os.environ.get('EVAL_ADMIN_PASSWORD') or ADMIN_DEFAULT[1]
         status, _ = admin.call('POST', '/api/auth/login', {'login_id': admin_id, 'password': admin_pw})
-        if status != 200:   # 비밀번호는 출력하지 않는다
+        if status != 200:
             sys.exit(f'관리자({admin_id}) 로그인 실패(HTTP {status}). --admin-password 또는 EVAL_ADMIN_PASSWORD를 확인하세요.')
     db = open_db(env, args.db)
 

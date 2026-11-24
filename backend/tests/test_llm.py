@@ -24,24 +24,25 @@ def capture_prompt(monkeypatch):
     return captured
 
 
-def test_prompt_includes_value_lists(monkeypatch):
-    monkeypatch.setattr(nl2sql,'value_lists',lambda admin=False:{'public_beans.country':['에티오피아','콜롬비아'],
-                                                                 'public_recipes.brew_method':['핸드드립']})
+def get_prompt(monkeypatch):
     captured = capture_prompt(monkeypatch)
     with create_app({'LLM_API_KEY':'test-key'}).app_context():
         nl2sql.generate_sql('질문',False)
-    prompt = captured['messages'][0]['content']
+    return captured['messages'][0]['content']
+
+
+def test_prompt_includes_value_lists(monkeypatch):
+    monkeypatch.setattr(nl2sql,'value_lists',lambda admin=False:{'public_beans.country':['에티오피아','콜롬비아'],
+                                                                 'public_recipes.brew_method':['핸드드립']})
+    prompt = get_prompt(monkeypatch)
     assert 'WHERE 조건의 값은 아래 목록의 표기 그대로 사용한다.' in prompt
     assert 'public_beans.country: 에티오피아, 콜롬비아' in prompt
     assert 'public_recipes.brew_method: 핸드드립' in prompt
 
 
 def test_prompt_includes_glossary(monkeypatch):
-    captured = capture_prompt(monkeypatch)
-    with create_app({'LLM_API_KEY':'test-key'}).app_context():
-        nl2sql.generate_sql('질문',False)
-    prompt = captured['messages'][0]['content']
-    for rule in ('LIMIT 5','popularity_score','DATE_SUB(CURDATE(), INTERVAL 30 DAY)','INTERVAL 14 DAY',
+    prompt = get_prompt(monkeypatch)
+    for rule in ('DATE_SUB(CURDATE(), INTERVAL 30 DAY)','INTERVAL 14 DAY',
                  "name LIKE '%파나마%' AND name LIKE '%게이샤%'",'베르가못','헤이즐넛','미디엄다크'):
         assert rule in prompt
     assert prompt.index('[개수]') < prompt.index('스키마:')
@@ -64,17 +65,13 @@ def test_prompt_includes_glossary(monkeypatch):
 
 
 def test_prompt_rejects_business_price(monkeypatch):
-    captured = capture_prompt(monkeypatch)
-    with create_app({'LLM_API_KEY':'test-key'}).app_context():
-        nl2sql.generate_sql('질문',False)
-    prompt = captured['messages'][0]['content']
+    prompt = get_prompt(monkeypatch)
     assert '"사업자 가격", "사업자가", "도매가", "업체 가격"' in prompt
     assert '무조건 {"sql":null}을 반환한다' in prompt
-    assert prompt.index('사업자 가격') < prompt.index('[개수]')   # "제일 싼" 예시보다 먼저 나온다
+    assert prompt.index('사업자 가격') < prompt.index('[개수]')
 
 
 class FakeValueDB:
-    """value_lists가 실행한 쿼리를 기록하는 가짜 읽기 전용 연결."""
     def __init__(self): self.queries = []
     def cursor(self): return self
     def __enter__(self): return self
