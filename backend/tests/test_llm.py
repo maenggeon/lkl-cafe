@@ -32,12 +32,10 @@ def get_prompt(monkeypatch):
 
 
 def test_prompt_includes_value_lists(monkeypatch):
-    monkeypatch.setattr(nl2sql,'value_lists',lambda admin=False:{'public_beans.country':['에티오피아','콜롬비아'],
-                                                                 'public_recipes.brew_method':['핸드드립']})
+    monkeypatch.setattr(nl2sql,'value_lists',lambda admin=False:{'public_beans.country':['에티오피아','콜롬비아']})
     prompt = get_prompt(monkeypatch)
-    assert 'WHERE 조건의 값은 아래 목록의 표기 그대로 사용한다.' in prompt
-    assert 'public_beans.country: 에티오피아, 콜롬비아' in prompt
-    assert 'public_recipes.brew_method: 핸드드립' in prompt
+    assert 'WHERE 조건의 값은 아래 JSON 데이터의 표기 그대로 사용한다.' in prompt
+    assert '"public_beans.country": ["에티오피아", "콜롬비아"]' in prompt
 
 
 def test_prompt_includes_glossary(monkeypatch):
@@ -72,12 +70,14 @@ def test_prompt_rejects_business_price(monkeypatch):
 
 
 class FakeValueDB:
-    def __init__(self): self.queries = []
+    def __init__(self, items=None): self.queries, self.items = [], items
     def cursor(self): return self
     def __enter__(self): return self
     def __exit__(self,*args): return False
     def execute(self,sql): self.queries.append(sql)
-    def fetchall(self): return [{'v':'DELIVERED' if 'order_status' in self.queries[-1] else '값'}]
+    def fetchall(self):
+        if self.items is not None: return [{'v':item} for item in self.items]
+        return [{'v':'DELIVERED' if 'order_status' in self.queries[-1] else '값'}]
     def rollback(self): pass
     def close(self): pass
 
@@ -90,8 +90,22 @@ def test_value_lists_order_status_only_for_admin(monkeypatch,admin):
     values = nl2sql.value_lists(admin)
     assert ('report_orders.order_status' in values)==admin
     assert any('report_orders' in q for q in fake.queries)==admin
+    assert all('public_recipes' not in q for q in fake.queries)
+    assert all(f'LIMIT {nl2sql.MAX_VALUE_ITEMS + 1}' in q for q in fake.queries if q.startswith('SELECT'))
     assert 'public_beans.country' in values
     if admin: assert values['report_orders.order_status']==['DELIVERED']
+
+
+@pytest.mark.parametrize('items',[
+    [f'국가{i}' for i in range(31)],
+    ['한줄\n다른 지시'],
+    ['가'*51],
+])
+def test_value_lists_omits_oversized_or_multiline_columns(monkeypatch,items):
+    monkeypatch.undo()
+    fake = FakeValueDB(items)
+    monkeypatch.setattr(nl2sql,'get_readonly_db',lambda:fake)
+    assert nl2sql.value_lists()=={}
 
 
 def test_generate_sql_passes_admin_to_value_lists(monkeypatch):

@@ -186,6 +186,17 @@ const amountColumns = [
   "total_shipping_amount",
 ];
 const isIdColumn = (column) => /(^|_)id$/i.test(column);
+const numericValue = (column, value) => {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const key = column.toLowerCase();
+  if (
+    typeof value === "string" &&
+    (unitPriceColumns.includes(key) || amountColumns.includes(key)) &&
+    /^-?\d+(?:\.\d+)?$/.test(value)
+  )
+    return Number(value);
+  return null;
+};
 const columnName = (column) => {
   const key = column.toLowerCase();
   return Object.hasOwn(columnNames, key) ? columnNames[key] : column;
@@ -196,11 +207,12 @@ function columnValue(column, value) {
   if (typeof value === "object") return JSON.stringify(value);
   if (key === "status" || key === "order_status") return label(value);
   if (key === "is_soldout") return Number(value) ? "품절" : "품절 아님";
-  if (typeof value !== "number") return value;
   if (key === "year" || isIdColumn(key)) return String(value);
-  if (unitPriceColumns.includes(key)) return money(value);
-  if (amountColumns.includes(key)) return money(Math.round(value));
-  return value.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+  const number = numericValue(column, value);
+  if (number === null) return value;
+  if (unitPriceColumns.includes(key)) return money(number);
+  if (amountColumns.includes(key)) return money(Math.round(number));
+  return number.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
 }
 function askResult({ columns, rows, truncated }) {
   if (!rows.length) return empty("조건에 맞는 결과가 없어요.");
@@ -210,7 +222,7 @@ function askResult({ columns, rows, truncated }) {
     const [column] = shown;
     const value = rows[0][column];
     if (value === null) return empty("해당하는 데이터가 없어요.");
-    if (typeof value === "number" && !isIdColumn(column))
+    if (numericValue(column, value) !== null && !isIdColumn(column))
       return `<p class="muted">${esc(columnName(column))}</p><p style="font-size:2.4rem;font-weight:700;margin:0.4rem 0 1rem">${esc(columnValue(column, value))}</p>`;
   }
   return `<p class="muted">${truncated ? "결과가 많아 처음 200개만 보여드려요." : `결과 ${rows.length}개를 찾았어요.`}</p>${table(
