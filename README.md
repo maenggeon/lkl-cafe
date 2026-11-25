@@ -28,7 +28,7 @@ docker compose up --build -d
 | 백엔드 API 상태 | http://localhost:5000/api/health |
 | MySQL | 127.0.0.1:3307, roastery / roasterypw |
 
-개발 관리자 계정은 **admin / admin1234!**입니다. 비밀번호를 변경했다면 변경한 비밀번호를 사용합니다. 종료는 `docker compose stop`, 재시작은 `docker compose up -d`입니다. 데이터는 Docker 볼륨에 보관됩니다.
+개발 관리자 계정은 **admin / admin1234!**입니다. 데모 회원(`demo_user01`, `demo_biz01` 등)의 비밀번호는 모두 **demo1234!**이며, 목록은 [데모 데이터](db/demo/README.md)에 있습니다. 두 계정 모두 개발·시연용이므로 실제 서비스에는 사용하지 않습니다. 비밀번호를 변경했다면 변경한 비밀번호를 사용합니다. 종료는 `docker compose stop`, 재시작은 `docker compose up -d`입니다. 데이터는 Docker 볼륨에 보관됩니다.
 
 ## 기능
 
@@ -52,6 +52,10 @@ db/init/
   02_seed.sql            원두·무게/분쇄도·관리자·샘플 레시피
   03_views.sql           자연어 조회용 공개·보고 뷰
   04_nl2sql_user.sh      조회 뷰 SELECT 전용 계정
+  05_demo_data.sql       시연·평가용 데모 데이터 (generate_demo.py가 생성)
+db/demo/
+  generate_demo.py       데모 데이터 생성기
+  verify_demo.sql        데모 데이터 검증 17개 항목
 backend/
   app/                   Flask API·인증·DB 연결·입력 검증
   tests/                 단위·MySQL 통합 테스트
@@ -59,13 +63,16 @@ frontend/
   public/                HTML·CSS·JavaScript 모듈
   tests/e2e.cjs          브라우저 통합 테스트
 scripts/start-local.ps1   로컬 실행·연결 확인
+scripts/load-demo.ps1     데모 데이터 다시 넣기·검증
 ```
 
 ## 설정과 DB 초기화
 
 `.env`에서 DB 이름·계정, 서비스 포트, SECRET_KEY, LLM_API_KEY 등을 설정합니다. 프론트 주소/포트를 바꾸면 TRUSTED_ORIGINS에도 실제 브라우저 주소를 입력합니다. HTTPS에서는 SESSION_COOKIE_SECURE=true를 사용합니다.
 
-MySQL은 **빈 데이터 볼륨으로 처음 시작할 때** `db/init`의 파일을 순서대로 실행합니다. 이미 초기화된 볼륨으로 재시작하면 저장된 데이터를 그대로 사용합니다. 스키마 전체 정의는 `01_schema.sql`, 샘플 데이터는 `02_seed.sql`에 있습니다.
+MySQL은 **빈 데이터 볼륨으로 처음 시작할 때** `db/init`의 파일을 순서대로 실행합니다. 이미 초기화된 볼륨으로 재시작하면 저장된 데이터를 그대로 사용합니다. 스키마 전체 정의는 `01_schema.sql`, 기본 데이터는 `02_seed.sql`, 시연·평가용 데모 데이터는 `05_demo_data.sql`에 있습니다.
+
+데모 데이터를 넣기 전에 만든 볼륨을 쓰고 있거나 주문 날짜를 최근으로 다시 맞추려면 `.\scripts\load-demo.ps1`을 실행합니다. 데모 데이터만 지우고 다시 넣으며, 직접 만든 회원과 원두는 남습니다. 검증만 하려면 `-VerifyOnly`를 붙입니다.
 
 ## 자연어 조회
 

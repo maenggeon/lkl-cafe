@@ -47,7 +47,7 @@ def create_app(config=None):
 
     @app.errorhandler(APIError)
     def api_error(error):
-        return jsonify(error=error.message), error.status
+        return jsonify({**error.extra, 'error':error.message}), error.status
 
     @app.errorhandler(pymysql.MySQLError)
     def database_error(error):

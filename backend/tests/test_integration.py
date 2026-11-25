@@ -173,8 +173,15 @@ def test_readonly_views_and_nl2sql(app,client,admin,monkeypatch):
     assert result.status_code==200,result.json
     assert result.json['columns']==['name','price_per_g']
     monkeypatch.setattr(nl2sql,'generate_sql',lambda question,admin:'SELECT SUM(total_amount) AS total FROM report_orders')
-    assert client.post('/api/nl2sql',json={'question':'매출'}).status_code==422
+    rejected = client.post('/api/nl2sql',json={'question':'매출'})
+    assert rejected.status_code==422
+    # 검사기가 거절한 SQL도 응답에 담긴다
+    assert rejected.json['sql']=='SELECT SUM(total_amount) AS total FROM report_orders' and rejected.json['error']
     assert admin.post('/api/nl2sql',json={'question':'매출'}).status_code==200
+    # 실행에 실패한 SQL도 응답에 담긴다
+    monkeypatch.setattr(nl2sql,'generate_sql',lambda question,admin:'SELECT no_such_column FROM public_beans')
+    failed = client.post('/api/nl2sql',json={'question':'없는 컬럼'})
+    assert failed.status_code==422 and 'no_such_column' in failed.json['sql']
 
 
 def test_frontend_support_fields_and_admin_options(app,client,admin):

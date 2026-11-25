@@ -5,8 +5,8 @@ from flask import request
 
 
 class APIError(Exception):
-    def __init__(self, message, status=400):
-        self.message, self.status = message, status
+    def __init__(self, message, status=400, extra=None):
+        self.message, self.status, self.extra = message, status, extra or {}
 
 
 def body():

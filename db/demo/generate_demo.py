@@ -1,6 +1,6 @@
 """발표 시연용 데모 데이터 SQL 생성기.
 
-    python db/demo/generate_demo.py      # → db/demo/demo_data.sql
+    python db/demo/generate_demo.py      # → db/init/05_demo_data.sql
 
 표준 라이브러리만 사용한다. 고정 시드를 쓰므로 몇 번을 실행해도 같은 SQL이 나온다.
 가격 스냅샷은 backend/app/routes/pricing.py 의 quote() 계산식을 그대로 따른다.
@@ -13,7 +13,7 @@ import uuid
 
 SEED = 20261111
 PASSWORD = 'demo1234!'
-OUT = Path(__file__).with_name('demo_data.sql')
+OUT = Path(__file__).resolve().parents[1] / 'init' / '05_demo_data.sql'
 rng = random.Random(SEED)
 D = Decimal
 
@@ -28,7 +28,6 @@ SEED_BEANS = [  # code, name, price, biz
 WEIGHTS = {100: D('0'), 200: D('0'), 500: D('3'), 1000: D('5')}  # weight_g → discount_rate
 GRINDS = ['홀빈', '프렌치프레스', '커피 메이커', '핸드드립', '더치커피', '모카포트', '에스프레소']
 
-# ------------------------------------------------------------------ 데모 원두 20개
 # code, name, country, region, variety, process, roast, flavor, description, price, biz, status, soldout
 BEANS = [
     ('D-KEN-NYR', '케냐 니에리 AA', '케냐', '니에리', 'SL28·SL34', '워시드', '라이트', '블랙커런트, 자몽, 토마토', '선명한 산미와 과즙감이 풍부한 케냐 대표 원두', '68.00', '54.00', 'SELLING', False),
@@ -53,7 +52,6 @@ BEANS = [
     ('D-COL-ANA', '콜롬비아 카우카 무산소 발효', '콜롬비아', '카우카', 'Castillo', '무산소 발효', '미디엄라이트', '시나몬, 럼, 패션프루트', '무산소 발효로 만든 강렬한 발효 향', '88.00', '71.00', 'SELLING', False),
 ]
 
-# ------------------------------------------------------------------ 회원
 GENERAL_NAMES = ['김민준', '이서연', '박지호', '최수아', '정도윤', '강하은', '조예준', '윤지유', '장시우', '임서윤',
                  '한주원', '오채원', '서지환', '신다은', '권현우', '황유나', '안태윤', '송하린', '전민서', '홍준서',
                  '고아린', '문성민', '양소율', '손재희', '배은호']
@@ -80,7 +78,7 @@ def salted_hash(password):
     return f'scrypt:{n}:{r}:{p}${salt}${digest}'
 
 
-members = []  # dict: login, var, name, phone, email, type, status, days, approval, addresses
+members = []
 for i, name in enumerate(GENERAL_NAMES, 1):
     members.append(dict(login=f'demo_user{i:02d}', var=f'@m_u{i:02d}', name=name, type='GENERAL',
                         status=GENERAL_STATUS.get(i, 'ACTIVE'), approval=None))
@@ -105,18 +103,16 @@ for idx, m in enumerate(members):
     for a in m['addresses']:
         a['addr'] = f"{a['road']} {a['detail']}"
 
-# ------------------------------------------------------------------ 원두 정보 (가격 계산용)
-bean_info = {}  # code → dict(var, order, name, price, biz, orderable)
+bean_info = {}
 for order, (code, name, price, biz) in enumerate(SEED_BEANS):
     bean_info[code] = dict(var=f'@k{order + 1:02d}', order=order, name=name, price=D(price), biz=D(biz), orderable=True)
 for i, b in enumerate(BEANS):
-    code, name, *_rest = b
+    code, name = b[0], b[1]
     price, biz, status, soldout = b[9], b[10], b[11], b[12]
     bean_info[code] = dict(var=f'@k{len(SEED_BEANS) + i + 1:02d}', order=len(SEED_BEANS) + i, name=name,
                            price=D(price), biz=D(biz), orderable=status == 'SELLING' and not soldout)
 SELLABLE = [c for c, b in bean_info.items() if b['orderable']]
 
-# ------------------------------------------------------------------ 레시피 35개
 # title, brew, description, author, visibility, fixed composition(optional)
 RECIPES = [
     ('아침을 깨우는 케냐 블렌드', '핸드드립', '케냐의 산미에 브라질 바디를 더해 아침에 마시기 좋은 블렌드', 'demo_user01', 'PUBLIC', None),
@@ -176,7 +172,6 @@ for i, (title, brew, desc, author, visibility, fixed) in enumerate(RECIPES, 1):
                         comp=comp, days=rng.randint(100, 160),
                         orderable=all(bean_info[c]['orderable'] for c, _ in comp)))
 
-# ------------------------------------------------------------------ 좋아요 150개 + 조회수
 public = [r for r in recipes if r['visibility'] == 'PUBLIC']
 weights = {id(r): 1 / (rank ** 0.9) for rank, r in enumerate(rng.sample(public, len(public)), 1)}
 likes = set()
@@ -197,7 +192,6 @@ for i, r in enumerate(recipes):
         r['views'] = rng.randint(0, 40)
 
 
-# ------------------------------------------------------------------ 주문 100건 (pricing.quote 재현)
 def quote(recipe, weight_g, wholesale):
     per_g = D('0')
     composition = []
@@ -242,7 +236,6 @@ for (status, lo, hi), login in zip(statuses, buyers):
                        order_no=order_no, lines=lines, total=sum(l['unit'] * l['qty'] for l in lines)))
 orders.sort(key=lambda o: -o['minutes'])
 
-# ------------------------------------------------------------------ 장바구니 (시연용)
 CART = [  # login, recipe index(1-based), weight, grind, qty
     ('demo_user01', 1, 200, '핸드드립', 1),
     ('demo_user01', 16, 500, '홀빈', 1),
@@ -251,7 +244,6 @@ CART = [  # login, recipe index(1-based), weight, grind, qty
 ]
 
 
-# ------------------------------------------------------------------ 생성 전 자체 검사
 def check():
     assert len(BEANS) == 20 and len({b[0] for b in BEANS}) == 20
     assert len(recipes) == 35 and len(likes) == 150 and len(orders) == 100
@@ -280,7 +272,6 @@ def check():
     return counts
 
 
-# ------------------------------------------------------------------ SQL 출력
 def q(value):
     if value is None:
         return 'NULL'
@@ -299,7 +290,7 @@ def build():
     out = []
     w = out.append
     w('-- 발표 시연용 데모 데이터. db/demo/generate_demo.py 가 생성한 파일이므로 직접 수정하지 마세요.')
-    w('-- 적재: .\\scripts\\load-demo.ps1   (다시 실행하면 기존 데모 데이터를 지우고 새로 넣습니다)')
+    w('-- DB를 처음 만들 때 자동으로 실행된다. 다시 넣기: .\\scripts\\load-demo.ps1 (기존 데모 데이터를 지우고 새로 넣습니다)')
     w(f'-- 데모 계정 비밀번호: {PASSWORD}')
     w('SET NAMES utf8mb4;')
     w("SET time_zone = '+09:00';")
