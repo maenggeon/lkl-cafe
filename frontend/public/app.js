@@ -223,10 +223,9 @@ async function renderAsk(el) {
   el.innerHTML =
     heading(
       "ASK THE ROASTERY",
-      "자연어로 물어보세요",
-      "원두와 공개 레시피를 질문해 보세요. 관리자는 매출·판매 통계도 조회할 수 있습니다.",
+      "원두와 레시피, 무엇이든 물어보세요",
     ) +
-    `<section class="card"><p class="muted">예: 인기 레시피 5개 보여줘 / 에티오피아 원두 알려줘${state.user?.member_type === "ADMIN" ? " / 이번 달 가장 많이 팔린 원두는?" : ""}</p>${health.features?.nl2sql === false ? '<p class="info">자연어 조회 API는 연결되어 있지만 현재 서버에 LLM 키가 설정되지 않았습니다. 다른 메뉴는 정상적으로 이용할 수 있습니다.</p>' : ""}<form class="ask-form form-grid single"><label>질문<input name="question" placeholder="어떤 블렌드가 궁금하신가요?" required maxlength="1000"></label><button type="submit">질문하기</button><p class="form-error" role="alert"></p></form></section><div id="ask-result" aria-live="polite"></div>`;
+    `<section class="card"><p class="muted">예: 인기 레시피 5개 보여줘 / 에티오피아 원두 알려줘${state.user?.member_type === "ADMIN" ? " / 이번 달 가장 많이 팔린 원두는?" : ""}</p>${health.features?.nl2sql === false ? '<p class="info">자연어 조회 API는 연결되어 있지만 현재 서버에 LLM 키가 설정되지 않았습니다. 다른 메뉴는 정상적으로 이용할 수 있습니다.</p>' : ""}<form class="ask-form form-grid single"><label>질문<input name="question" required maxlength="1000"></label><button type="submit">질문하기</button><p class="form-error" role="alert"></p></form></section><div id="ask-result" aria-live="polite"></div>`;
   bindForm($("form", el), async (d) => {
     $("#ask-result", el).innerHTML = "";
     const result = await api("/nl2sql", { method: "POST", body: d });
