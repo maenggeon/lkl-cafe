@@ -402,6 +402,26 @@ footer {
 .full {
   grid-column: 1/-1;
 }
+.address-search-action {
+  display: flex;
+  align-items: end;
+}
+.address-search-action button {
+  width: 100%;
+}
+.postcode-search {
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.postcode-search .section-head {
+  margin-bottom: 0.5rem;
+}
+.postcode-frame {
+  width: 100%;
+  height: 420px;
+  min-height: 350px;
+}
 .panel {
   margin-top: 1.5rem;
   padding: 1.35rem;

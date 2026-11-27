@@ -155,13 +155,75 @@ export async function orderDetail(id, admin = false) {
   );
 }
 
+let postcodeScriptPromise;
+
+function loadPostcodeScript() {
+  if (window.kakao?.Postcode) return Promise.resolve();
+  if (!postcodeScriptPromise) {
+    postcodeScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
+      script.async = true;
+      const fail = () => {
+        script.remove();
+        reject(new Error("주소 검색 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."));
+      };
+      script.onload = () => window.kakao?.Postcode ? resolve() : fail();
+      script.onerror = fail;
+      document.head.append(script);
+    }).catch((error) => {
+      postcodeScriptPromise = null;
+      throw error;
+    });
+  }
+  return postcodeScriptPromise;
+}
+
+function postcodeExtra(data) {
+  const parts = [];
+  if (data.bname && /[동로가]$/.test(data.bname)) parts.push(data.bname);
+  if (data.buildingName && data.apartment === "Y") parts.push(data.buildingName);
+  return parts.length ? `(${parts.join(", ")})` : "";
+}
+
 export async function addressEditor(address, onSaved) {
   const a = address || {};
   const root = modal(
     address ? "배송지 수정" : "배송지 등록",
-    `<form class="form-grid">${field("배송지 별칭", "name", a.name, { required: true, max: 20 })}${field("수령인", "receiver", a.receiver || state.user?.name, { required: true, max: 20, autocomplete: "name" })}${field("연락처", "phone", a.phone || state.user?.phone, { required: true, max: 20, type: "tel", autocomplete: "tel" })}${field("우편번호", "postcode", a.postcode, { required: true, max: 10, autocomplete: "postal-code" })}${field("도로명 주소", "road_address", a.road_address, { required: true, max: 255, autocomplete: "address-line1" })}${field("상세 주소", "detail_address", a.detail_address, { max: 255, autocomplete: "address-line2" })}${field("지번 주소 (선택)", "jibun_address", a.jibun_address, { max: 255 })}${field("참고 항목 (선택)", "extra_address", a.extra_address, { max: 100 })}${check("기본 배송지로 지정", "is_default", Boolean(a.is_default))}${formEnd("배송지 저장")}</form>`,
+    `<form class="form-grid">${field("배송지 별칭", "name", a.name, { required: true, max: 20 })}${field("수령인", "receiver", a.receiver || state.user?.name, { required: true, max: 20, autocomplete: "name" })}${field("연락처", "phone", a.phone || state.user?.phone, { required: true, max: 20, type: "tel", autocomplete: "tel" })}${field("우편번호", "postcode", a.postcode, { required: true, max: 10, autocomplete: "postal-code" })}<div class="address-search-action"><button type="button" class="ghost" data-search-postcode>주소 검색</button></div><div class="postcode-search full" data-postcode-search hidden><div class="section-head"><strong>주소 검색</strong><button type="button" class="ghost" data-close-postcode>닫기</button></div><div class="postcode-frame" data-postcode-frame></div></div>${field("기본 주소 (도로명 우선)", "road_address", a.road_address, { required: true, max: 255, autocomplete: "address-line1" })}${field("상세 주소", "detail_address", a.detail_address, { max: 255, autocomplete: "address-line2" })}${field("지번 주소 (선택)", "jibun_address", a.jibun_address, { max: 255 })}${field("참고 항목 (선택)", "extra_address", a.extra_address, { max: 100 })}${check("기본 배송지로 지정", "is_default", Boolean(a.is_default))}${formEnd("배송지 저장")}</form>`,
   );
-  bindForm($("form", root), async (d) => {
+  const form = $("form", root);
+  const search = $("[data-postcode-search]", form);
+  const frame = $("[data-postcode-frame]", search);
+  click(form, "[data-search-postcode]", async () => {
+    await loadPostcodeScript();
+    search.hidden = false;
+    frame.replaceChildren();
+    new window.kakao.Postcode({
+      oncomplete(data) {
+        const road = data.roadAddress || data.autoRoadAddress || data.address;
+        const roadInput = $('[name="road_address"]', form);
+        if (roadInput.value !== road) $('[name="detail_address"]', form).value = "";
+        $('[name="postcode"]', form).value = data.zonecode;
+        roadInput.value = road;
+        $('[name="jibun_address"]', form).value =
+          data.jibunAddress || data.autoJibunAddress || (data.userSelectedType === "J" ? data.address : "");
+        $('[name="extra_address"]', form).value = postcodeExtra(data);
+        search.hidden = true;
+        $('[name="detail_address"]', form).focus();
+      },
+      onresize(size) {
+        frame.style.height = `${size.height}px`;
+      },
+      width: "100%",
+      height: "100%",
+    }).embed(frame);
+    frame.scrollIntoView({ block: "nearest" });
+  });
+  click(form, "[data-close-postcode]", () => {
+    search.hidden = true;
+  });
+  bindForm(form, async (d) => {
     await api(address ? "/addresses/" + a.id : "/addresses", {
       method: address ? "PATCH" : "POST",
       body: { ...d, is_default: d.is_default === "on" },
