@@ -84,7 +84,7 @@ export function notice(message, error = false) {
   clearTimeout(notice.timer);
   notice.timer = setTimeout(() => (el.hidden = true), 5000);
 }
-export async function api(path, { method = "GET", body, headers = {} } = {}) {
+export async function api(path, { method = "GET", body, headers = {}, withTotal = false } = {}) {
   let response;
   try {
     response = await fetch("/api" + path, {
@@ -117,6 +117,13 @@ export async function api(path, { method = "GET", body, headers = {} } = {}) {
     throw new Error(
       "서버 응답을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",
     );
+  if (withTotal) {
+    const totalHeader = response.headers.get("X-Total-Count");
+    const total = Number(totalHeader);
+    if (totalHeader === null || !Number.isSafeInteger(total) || total < 0)
+      throw new Error("전체 목록 수를 확인할 수 없습니다.");
+    return { items: data, total };
+  }
   return data;
 }
 export function modal(title, html) {
@@ -203,13 +210,25 @@ export async function allPages(path) {
   }
   return rows;
 }
-export function pager(root, load, count, offset, size = 12) {
+export function pager(root, load, total, offset, size = 12) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  const lastOffset = (pages - 1) * size;
+  if (offset > lastOffset) {
+    load(lastOffset).catch((error) => notice(error.message, true));
+    return;
+  }
   const el = document.createElement("div");
   el.className = "pager";
-  el.innerHTML = `<button class="ghost" ${offset === 0 ? "disabled" : ""} data-prev>이전</button><span>${Math.floor(offset / size) + 1}페이지</span><button class="ghost" ${count < size ? "disabled" : ""} data-next>다음</button>`;
+  const page = Math.floor(offset / size) + 1;
+  const first = page <= 1 ? "disabled" : "";
+  const last = page >= pages ? "disabled" : "";
+  el.innerHTML = `<button class="ghost" aria-label="5페이지 이전" ${first} data-prev-five>&lt;&lt;</button><button class="ghost" aria-label="이전 페이지" ${first} data-prev>&lt;</button><span>${page}/${pages}</span><button class="ghost" aria-label="다음 페이지" ${last} data-next>&gt;</button><button class="ghost" aria-label="5페이지 다음" ${last} data-next-five>&gt;&gt;</button>`;
   root.append(el);
-  click(el, "[data-prev]", () => load(Math.max(0, offset - size)));
-  click(el, "[data-next]", () => load(offset + size));
+  const move = (steps) => load(Math.max(0, Math.min(lastOffset, offset + steps * size)));
+  click(el, "[data-prev-five]", () => move(-5));
+  click(el, "[data-prev]", () => move(-1));
+  click(el, "[data-next]", () => move(1));
+  click(el, "[data-next-five]", () => move(5));
 }
 export function table(headers, rows) {
   return rows.length

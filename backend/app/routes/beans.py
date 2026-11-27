@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request
 
 from ..auth_utils import wholesale_allowed
 from ..db import query_all, query_one
-from ..validation import APIError, choice, decimal, pagination
+from ..validation import APIError, choice, decimal, paginated, pagination
 
 bp = Blueprint('beans', __name__)
 PUBLIC_COLS = ['id','bean_code','name','country','region','variety','process','roast_level',
@@ -33,9 +33,11 @@ def list_beans():
     sort = choice(request.args.get('sort','latest'),'sort',SORTS)
     cols = PUBLIC_COLS + (['biz_price_per_g'] if wholesale_allowed() else [])
     limit, offset = pagination()
-    rows = query_all('SELECT '+','.join(cols)+' FROM Bean WHERE '+' AND '.join(clauses)+f' ORDER BY {SORTS[sort]} LIMIT %s OFFSET %s',
+    where = ' WHERE '+' AND '.join(clauses)
+    rows = query_all('SELECT '+','.join(cols)+' FROM Bean'+where+f' ORDER BY {SORTS[sort]} LIMIT %s OFFSET %s',
                      (*args, limit, offset))
-    return jsonify(rows)
+    total = query_one('SELECT COUNT(*) AS total FROM Bean'+where,args)['total']
+    return paginated(rows,total)
 
 
 @bp.get('/beans/<int:bean_id>')

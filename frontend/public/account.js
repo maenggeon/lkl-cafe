@@ -117,7 +117,7 @@ export async function renderOrders(el) {
     ) + "<div data-orders></div>";
   const list = $("[data-orders]", el);
   async function load(offset = 0) {
-    const orders = await api(`/orders?limit=12&offset=${offset}`);
+    const { items: orders, total } = await api(`/orders?limit=12&offset=${offset}`, { withTotal: true });
     list.innerHTML = table(
       ["주문번호", "주문일", "상태", "총액", "상세"],
       orders.map((o) => [
@@ -128,7 +128,7 @@ export async function renderOrders(el) {
         `<button class="ghost" data-order="${o.id}">주문 상세</button>`,
       ]),
     );
-    pager(list, load, orders.length, offset);
+    pager(list, load, total, offset);
   }
   click(list, "[data-order]", (b) => orderDetail(b.dataset.order));
   await load();

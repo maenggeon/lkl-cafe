@@ -485,9 +485,18 @@ table button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.3rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin: 1.6rem 0;
   font-size: 0.85rem;
+}
+.pager button {
+  min-width: 2.5rem;
+  padding: 0.4rem 0.6rem;
+}
+.pager span {
+  min-width: 3rem;
+  text-align: center;
 }
 .empty {
   text-align: center;
