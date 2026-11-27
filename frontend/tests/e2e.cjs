@@ -26,6 +26,8 @@ const errors=[];
   }
   try{
     await page.goto(base);await page.getByRole('heading',{name:'오늘의 원두를 만나보세요'}).waitFor();
+    const advanced=page.locator('#bean-filter details');assert.equal(await advanced.evaluate(el=>el.open),false);await advanced.locator('summary').click();await advanced.locator('[name="roast_level"] option[value="라이트"]').waitFor();assert.equal(await advanced.locator('[name="roast_level"]').isVisible(),true);assert.equal(await advanced.locator('[name="process"] option[value="워시드"]').count(),1);assert.equal(await advanced.locator('[name="country"]').count(),0);assert.equal(await advanced.locator('.bean-advanced-fields').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);await advanced.locator('summary').click();assert.equal(await advanced.evaluate(el=>el.open),false);
+    const searchWidths=await page.locator('.bean-search-fields').evaluate(el=>[...el.children].map(child=>child.getBoundingClientRect().width));assert.ok(searchWidths[0]/searchWidths[1]>2.8 && searchWidths[0]/searchWidths[1]<3.2);
     await page.getByRole('button',{name:'원두 상세',exact:true}).first().click();await dialog().getByText('원산지',{exact:true}).waitFor();await dialog().getByRole('button',{name:'닫기',exact:true}).first().click();
     await page.screenshot({path:path.join(output,'desktop-beans.png'),fullPage:true});
     await navigate('recipes');await page.getByRole('button',{name:'상세 · 구매',exact:true}).first().click();await dialog().getByRole('button',{name:'♡ 좋아요',exact:true}).click();await dialog().locator('[data-modal-error]').filter({hasText:'로그인 후 사용할 수 있습니다.'}).waitFor();await dialog().getByRole('button',{name:'닫기',exact:true}).first().click();

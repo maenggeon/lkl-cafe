@@ -37,7 +37,7 @@ export async function renderBeans(el) {
       "오늘의 원두를 만나보세요",
       "산지의 개성과 로스팅의 깊이. 취향에 맞는 원두로 블렌드를 만들어 보세요.",
     ) +
-    `<form class="filters" id="bean-filter">${field("검색", "q")}${field("원산지", "country")}${field("로스팅", "roast_level")}${field("가공 방식", "process")}${field("최소 가격 (원/g)", "min_price", "", { type: "number", min: 0, step: "0.01" })}${field("최대 가격 (원/g)", "max_price", "", { type: "number", min: 0, step: "0.01" })}${select(
+    `<form class="filters bean-filters" id="bean-filter"><div class="bean-search-row"><div class="bean-search-fields">${field("검색", "q")}${select(
       "정렬",
       "sort",
       [
@@ -46,9 +46,29 @@ export async function renderBeans(el) {
         ["price_desc", "높은 가격순"],
         ["name", "이름순"],
       ],
-    )}<button type="submit">검색</button><button type="reset" class="ghost">초기화</button></form><div id="beans-list" aria-live="polite"></div>`;
+    )}</div><button type="submit">검색</button><button type="reset" class="ghost">초기화</button></div><details class="bean-advanced"><summary>상세 검색<span class="muted" data-advanced-status></span></summary><div class="bean-advanced-fields">${select("로스팅", "roast_level", [["", "전체"]])}${select("가공 방식", "process", [["", "전체"]])}${field("최소 가격 (원/g)", "min_price", "", { type: "number", min: 0, step: "0.01" })}${field("최대 가격 (원/g)", "max_price", "", { type: "number", min: 0, step: "0.01" })}</div></details></form><div id="beans-list" aria-live="polite"></div>`;
   const form = $("form", el),
-    list = $("#beans-list", el);
+    list = $("#beans-list", el),
+    advanced = $(".bean-advanced", form),
+    advancedStatus = $("[data-advanced-status]", advanced);
+  function updateAdvancedStatus() {
+    const active = $$("[name]", advanced).filter((control) => control.value).length;
+    advancedStatus.textContent = active ? ` · ${active}개 조건 적용 중` : "";
+  }
+  form.addEventListener("input", updateAdvancedStatus);
+  form.addEventListener("change", updateAdvancedStatus);
+  async function loadFilterOptions() {
+    const { roast_levels: roastLevels, processes } = await api("/beans/filters");
+    for (const [name, items] of [
+      ["roast_level", roastLevels],
+      ["process", processes],
+    ]) {
+      const control = $(`[name="${name}"]`, advanced);
+      control.innerHTML =
+        '<option value="">전체</option>' +
+        items.map((item) => `<option value="${esc(item)}">${esc(item)}</option>`).join("");
+    }
+  }
   async function load(offset = 0) {
     list.innerHTML = '<p class="loading">원두를 불러오는 중…</p>';
     const { items: beans, total } = await api(
@@ -61,9 +81,13 @@ export async function renderBeans(el) {
     pager(list, load, total, offset);
   }
   bindForm(form, () => load());
-  form.addEventListener("reset", () =>
-    setTimeout(() => load().catch((e) => notice(e.message, true)), 0),
-  );
+  form.addEventListener("reset", () => {
+    advanced.open = false;
+    setTimeout(() => {
+      updateAdvancedStatus();
+      load().catch((e) => notice(e.message, true));
+    }, 0);
+  });
   click(list, "[data-bean]", async (b) => {
     const bean = await api("/beans/" + b.dataset.bean);
     const root = modal(
@@ -75,7 +99,7 @@ export async function renderBeans(el) {
       navigate("recipes");
     };
   });
-  await load();
+  await Promise.all([load(), loadFilterOptions()]);
 }
 
 export async function renderRecipes(el) {

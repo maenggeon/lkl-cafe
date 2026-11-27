@@ -2,6 +2,23 @@ from app import create_app
 from app.routes import beans, recipes
 
 
+def test_bean_filters_use_available_values(monkeypatch):
+    queries = []
+    def fake_query(sql):
+        queries.append(sql)
+        return [
+            {'roast_level': '라이트', 'process': '워시드'},
+            {'roast_level': '라이트', 'process': '내추럴'},
+            {'roast_level': None, 'process': None},
+        ]
+    monkeypatch.setattr(beans, 'query_all', fake_query)
+
+    response = create_app({'TESTING': True}).test_client().get('/api/beans/filters')
+
+    assert response.json == {'roast_levels': ['라이트'], 'processes': ['내추럴', '워시드']}
+    assert "status <> 'ENDED'" in queries[0]
+
+
 def test_bean_page_total_uses_same_filters(monkeypatch):
     seen = []
     monkeypatch.setattr(beans, 'query_all', lambda sql, args: seen.append(('page', sql, args)) or [{'id': 1}])

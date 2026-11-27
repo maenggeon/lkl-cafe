@@ -401,6 +401,38 @@ footer {
   min-width: 100px;
   max-width: 240px;
 }
+.bean-filters {
+  display: block;
+}
+.bean-search-row {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.bean-search-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  flex: 1 1 500px;
+  min-width: 0;
+}
+.bean-search-fields label {
+  min-width: 0;
+  max-width: none;
+}
+.bean-advanced {
+  margin-top: 1rem;
+}
+.bean-advanced-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  max-width: 420px;
+}
+.bean-filters .bean-advanced-fields label {
+  max-width: none;
+}
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -730,6 +762,9 @@ pre {
   .filters label {
     max-width: none;
     flex-basis: calc(50% - 1rem);
+  }
+  .bean-search-fields {
+    grid-template-columns: minmax(0, 2fr) minmax(105px, 1fr);
   }
   dialog {
     padding: 1rem;

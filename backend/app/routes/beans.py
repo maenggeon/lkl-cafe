@@ -10,6 +10,15 @@ PUBLIC_COLS = ['id','bean_code','name','country','region','variety','process','r
 SORTS = {'latest':'id DESC','price_asc':'price_per_g ASC,id','price_desc':'price_per_g DESC,id','name':'name,id'}
 
 
+@bp.get('/beans/filters')
+def bean_filters():
+    rows = query_all("SELECT DISTINCT roast_level,process FROM Bean WHERE status <> 'ENDED'")
+    return jsonify(
+        roast_levels=sorted({row['roast_level'] for row in rows if row['roast_level']}),
+        processes=sorted({row['process'] for row in rows if row['process']}),
+    )
+
+
 @bp.get('/beans')
 def list_beans():
     clauses, args = ["status <> 'ENDED'"], []
