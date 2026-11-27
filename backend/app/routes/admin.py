@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request, session
 
 from ..auth_utils import admin_required
 from ..db import execute, query_all, query_one, transaction
-from ..validation import APIError, body, boolean, choice, date_filter, decimal, integer, pagination, text
+from ..validation import APIError, body, boolean, choice, date_filter, decimal, integer, paginated, pagination, text
 from .orders import order_detail
 
 bp = Blueprint('admin', __name__)
@@ -26,8 +26,11 @@ def members():
     if 'status' in request.args:
         clauses.append('status=%s')
         args.append(choice(request.args['status'],'status',('ACTIVE','DORMANT','SUSPENDED','WITHDRAWN')))
-    return jsonify(query_all('SELECT id,login_id,name,member_type,status,created_at FROM Member'+
-                             (' WHERE '+' AND '.join(clauses) if clauses else '')+' ORDER BY id DESC LIMIT %s OFFSET %s',(*args,limit,offset)))
+    where = ' WHERE '+' AND '.join(clauses) if clauses else ''
+    rows = query_all('SELECT id,login_id,name,member_type,status,created_at FROM Member'+where+
+                     ' ORDER BY id DESC LIMIT %s OFFSET %s',(*args,limit,offset))
+    total = query_one('SELECT COUNT(*) AS total FROM Member'+where,args)['total']
+    return paginated(rows,total)
 
 
 @bp.patch('/admin/members/<int:member_id>/status')
@@ -49,8 +52,10 @@ def member_status(member_id):
 def businesses():
     status = choice(request.args.get('status','PENDING'),'status',('PENDING','APPROVED','REJECTED'))
     limit,offset = pagination()
-    return jsonify(query_all('''SELECT b.*,m.login_id,m.name,m.status FROM BusinessMember b JOIN Member m ON m.id=b.id
-                                WHERE b.approval_status=%s ORDER BY b.applied_at,b.id LIMIT %s OFFSET %s''',(status,limit,offset)))
+    rows = query_all('''SELECT b.*,m.login_id,m.name,m.status FROM BusinessMember b JOIN Member m ON m.id=b.id
+                        WHERE b.approval_status=%s ORDER BY b.applied_at,b.id LIMIT %s OFFSET %s''',(status,limit,offset))
+    total = query_one('SELECT COUNT(*) AS total FROM BusinessMember WHERE approval_status=%s',(status,))['total']
+    return paginated(rows,total)
 
 
 @bp.patch('/admin/business-members/<int:member_id>')
@@ -73,7 +78,9 @@ def approve_business(member_id):
 @admin_required
 def beans():
     limit,offset = pagination()
-    return jsonify(query_all('SELECT * FROM Bean ORDER BY id DESC LIMIT %s OFFSET %s',(limit,offset)))
+    rows = query_all('SELECT * FROM Bean ORDER BY id DESC LIMIT %s OFFSET %s',(limit,offset))
+    total = query_one('SELECT COUNT(*) AS total FROM Bean')['total']
+    return paginated(rows,total)
 
 
 def bean_values(d, create):
@@ -154,8 +161,10 @@ def recipes():
     if 'visibility' in request.args:
         clauses.append('visibility=%s')
         args.append(choice(request.args['visibility'],'visibility',('PUBLIC','PRIVATE','BLOCKED')))
-    return jsonify(query_all('SELECT * FROM Recipe'+(' WHERE '+' AND '.join(clauses) if clauses else '')+
-                             ' ORDER BY id DESC LIMIT %s OFFSET %s',(*args,limit,offset)))
+    where = ' WHERE '+' AND '.join(clauses) if clauses else ''
+    rows = query_all('SELECT * FROM Recipe'+where+' ORDER BY id DESC LIMIT %s OFFSET %s',(*args,limit,offset))
+    total = query_one('SELECT COUNT(*) AS total FROM Recipe'+where,args)['total']
+    return paginated(rows,total)
 
 
 @bp.patch('/admin/recipes/<int:recipe_id>/block')
@@ -184,9 +193,11 @@ def orders():
         clauses.append('order_status=%s')
         args.append(choice(request.args['status'],'status',TRANSITIONS))
     limit,offset = pagination()
-    return jsonify(query_all('SELECT id,member_id,order_no,order_status,total_amount,pay_method,ordered_at FROM Orders'+
-                             (' WHERE '+' AND '.join(clauses) if clauses else '')+
-                             ' ORDER BY ordered_at DESC,id DESC LIMIT %s OFFSET %s',(*args,limit,offset)))
+    where = ' WHERE '+' AND '.join(clauses) if clauses else ''
+    rows = query_all('SELECT id,member_id,order_no,order_status,total_amount,pay_method,ordered_at FROM Orders'+
+                     where+' ORDER BY ordered_at DESC,id DESC LIMIT %s OFFSET %s',(*args,limit,offset))
+    total = query_one('SELECT COUNT(*) AS total FROM Orders'+where,args)['total']
+    return paginated(rows,total)
 
 
 @bp.get('/admin/orders/<int:order_id>')

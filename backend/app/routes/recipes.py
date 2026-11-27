@@ -4,7 +4,7 @@ from flask import Blueprint, jsonify, request, session
 
 from ..auth_utils import current_member, login_required
 from ..db import execute, get_db, query_all, query_one, transaction
-from ..validation import APIError, body, choice, decimal, integer, pagination, text
+from ..validation import APIError, body, choice, decimal, integer, paginated, pagination, text
 
 bp = Blueprint('recipes', __name__)
 SORTS = {'popular':'popularity_score DESC,r.id DESC', 'likes':'like_count DESC,r.id DESC',
@@ -50,8 +50,11 @@ def list_recipes():
     if request.args.get('q'):
         where.append('(r.title LIKE %s OR r.description LIKE %s)')
         args.extend(['%'+request.args['q']+'%']*2)
-    return jsonify(mark_liked(query_all(SELECT+' WHERE '+' AND '.join(where)+f' ORDER BY {SORTS[sort]} LIMIT %s OFFSET %s',
-                             (*args,limit,offset))))
+    condition = ' WHERE '+' AND '.join(where)
+    rows = mark_liked(query_all(SELECT+condition+f' ORDER BY {SORTS[sort]} LIMIT %s OFFSET %s',
+                                (*args,limit,offset)))
+    total = query_one('SELECT COUNT(*) AS total FROM Recipe r'+condition,args)['total']
+    return paginated(rows,total)
 
 
 @bp.get('/recipes/<int:recipe_id>')

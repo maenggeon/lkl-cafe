@@ -35,9 +35,8 @@ export async function renderBeans(el) {
     heading(
       "ROASTERY COLLECTION",
       "오늘의 원두를 만나보세요",
-      "산지의 개성과 로스팅의 깊이. 취향에 맞는 원두로 블렌드를 만들어 보세요.",
     ) +
-    `<form class="filters" id="bean-filter">${field("검색", "q")}${field("원산지", "country")}${field("로스팅", "roast_level")}${field("가공 방식", "process")}${field("최소 가격 (원/g)", "min_price", "", { type: "number", min: 0, step: "0.01" })}${field("최대 가격 (원/g)", "max_price", "", { type: "number", min: 0, step: "0.01" })}${select(
+    `<form class="filters bean-filters" id="bean-filter"><div class="bean-search-row"><div class="bean-search-fields">${field("검색", "q")}${select(
       "정렬",
       "sort",
       [
@@ -46,23 +45,48 @@ export async function renderBeans(el) {
         ["price_desc", "높은 가격순"],
         ["name", "이름순"],
       ],
-    )}<button type="submit">검색</button><button type="reset" class="ghost">초기화</button></form><div id="beans-list" aria-live="polite"></div>`;
+    )}</div><button type="submit">검색</button><button type="reset" class="ghost">초기화</button></div><details class="bean-advanced"><summary>상세 검색<span class="muted" data-advanced-status></span></summary><div class="bean-advanced-fields">${select("로스팅", "roast_level", [["", "전체"]])}${select("가공 방식", "process", [["", "전체"]])}${field("최소 가격 (원/g)", "min_price", "", { type: "number", min: 0, step: "0.01" })}${field("최대 가격 (원/g)", "max_price", "", { type: "number", min: 0, step: "0.01" })}</div></details></form><div id="beans-list" aria-live="polite"></div>`;
   const form = $("form", el),
-    list = $("#beans-list", el);
+    list = $("#beans-list", el),
+    advanced = $(".bean-advanced", form),
+    advancedStatus = $("[data-advanced-status]", advanced);
+  function updateAdvancedStatus() {
+    const active = $$("[name]", advanced).filter((control) => control.value).length;
+    advancedStatus.textContent = active ? ` · ${active}개 조건 적용 중` : "";
+  }
+  form.addEventListener("input", updateAdvancedStatus);
+  form.addEventListener("change", updateAdvancedStatus);
+  async function loadFilterOptions() {
+    const { roast_levels: roastLevels, processes } = await api("/beans/filters");
+    for (const [name, items] of [
+      ["roast_level", roastLevels],
+      ["process", processes],
+    ]) {
+      const control = $(`[name="${name}"]`, advanced);
+      control.innerHTML =
+        '<option value="">전체</option>' +
+        items.map((item) => `<option value="${esc(item)}">${esc(item)}</option>`).join("");
+    }
+  }
   async function load(offset = 0) {
     list.innerHTML = '<p class="loading">원두를 불러오는 중…</p>';
-    const beans = await api(
+    const { items: beans, total } = await api(
       "/beans?" + query({ ...values(form), limit: 12, offset }),
+      { withTotal: true },
     );
     list.innerHTML = beans.length
       ? `<p class="muted">레시피의 배합과 무게를 선택해 주문할 수 있습니다.</p><div class="grid">${beans.map((b, i) => `<article class="card bean-card"><div class="bean-art tone-${i % 4}">${b.image_url && safeImage(b.image_url) ? `<img src="${safeImage(b.image_url)}" alt="${esc(b.name)}" loading="lazy">` : `<span>${esc((b.country || "ROASTERY").slice(0, 12))}</span><b aria-hidden="true">◒</b><small>${esc(b.roast_level || "FRESH ROAST")}</small>`}</div><div class="card-body"><div class="actions">${tag(b.status)}${b.is_soldout ? '<span class="tag">품절</span>' : ""}</div><h2>${esc(b.name)}</h2><p class="muted">${esc([b.country, b.region, b.roast_level].filter(Boolean).join(" · "))}</p><p>${esc(b.flavor_note || "원두 상세에서 향미를 확인하세요.")}</p><p class="price">${money(b.biz_price_per_g ?? b.price_per_g)}<small> / g ${b.biz_price_per_g !== undefined ? "· 사업자 가격" : ""}</small></p><button class="ghost" data-bean="${b.id}">원두 상세</button></div></article>`).join("")}</div>`
       : empty("검색 조건에 맞는 원두가 없습니다.");
-    pager(list, load, beans.length, offset);
+    pager(list, load, total, offset);
   }
   bindForm(form, () => load());
-  form.addEventListener("reset", () =>
-    setTimeout(() => load().catch((e) => notice(e.message, true)), 0),
-  );
+  form.addEventListener("reset", () => {
+    advanced.open = false;
+    setTimeout(() => {
+      updateAdvancedStatus();
+      load().catch((e) => notice(e.message, true));
+    }, 0);
+  });
   click(list, "[data-bean]", async (b) => {
     const bean = await api("/beans/" + b.dataset.bean);
     const root = modal(
@@ -74,7 +98,7 @@ export async function renderBeans(el) {
       navigate("recipes");
     };
   });
-  await load();
+  await Promise.all([load(), loadFilterOptions()]);
 }
 
 export async function renderRecipes(el) {
@@ -82,7 +106,6 @@ export async function renderRecipes(el) {
     heading(
       "BLEND COMMUNITY",
       "취향을 나누는 블렌딩 레시피",
-      "원두 2개 이상의 배합으로 나만의 맛을 만들어 보세요.",
       `<button data-new-recipe>레시피 만들기</button>`,
     ) +
     `<form class="filters" id="recipe-filter">${field("제목·설명 검색", "q")}${select(
@@ -105,13 +128,14 @@ export async function renderRecipes(el) {
   const list = $("#recipes-list", el),
     form = $("form", el);
   async function load(offset = 0) {
-    const rows = await api(
+    const { items: rows, total } = await api(
       "/recipes?" + query({ ...values(form), limit: 12, offset }),
+      { withTotal: true },
     );
     list.innerHTML = rows.length
       ? `<div class="grid">${rows.map((r) => `<article class="card"><div class="recipe-mark" aria-hidden="true">${String(r.id).padStart(2, "0")}</div><p class="muted">${esc(r.brew_method || "블렌딩")} · ${esc(r.author)}</p><h2>${esc(r.title)}</h2><p class="excerpt">${esc(r.description || "나만의 비율로 만든 블렌드")}</p><p class="muted">조회 ${r.view_count} · 좋아요 ${r.like_count} ${tag(r.visibility)}</p><div class="actions"><button data-recipe="${r.id}">상세 · 구매</button><button class="ghost" data-like="${r.id}" data-liked="${Boolean(r.liked_by_me)}" aria-pressed="${Boolean(r.liked_by_me)}" ${r.visibility !== "PUBLIC" ? "disabled" : ""}>${r.liked_by_me ? "♥ 좋아요 취소" : "♡ 좋아요"}</button></div></article>`).join("")}</div>`
       : empty("아직 레시피가 없습니다. 첫 블렌드를 만들어 보세요.");
-    pager(list, load, rows.length, offset);
+    pager(list, load, total, offset);
   }
   bindForm(form, () => load());
   click(el, "[data-new-recipe]", () => {

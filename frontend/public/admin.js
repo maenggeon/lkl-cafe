@@ -50,7 +50,6 @@ export async function renderAdmin(el) {
     heading(
       "ROASTERY OPERATIONS",
       "관리자",
-      "승인, 상품, 주문과 매출을 한곳에서 관리합니다.",
     ) +
     `<nav class="tabs" aria-label="관리자 메뉴">${Object.entries(tabs)
       .map(
@@ -151,7 +150,8 @@ async function renderTab(root, name) {
       beans: "/admin/beans",
       recipes: "/admin/recipes",
     }[name];
-    rows = await api(path + "?" + qs);
+    const page = await api(path + "?" + qs, { withTotal: true });
+    rows = page.items;
     if (name === "orders")
       list.innerHTML = table(
         ["주문번호 / 주문일", "회원 ID", "상태", "총액", "처리"],
@@ -212,7 +212,7 @@ async function renderTab(root, name) {
           `<div class="actions">${r.visibility !== "BLOCKED" ? `<button class="ghost" data-block-recipe="${r.id}">차단</button>` : ""}<button class="link danger" data-admin-delete-recipe="${r.id}">삭제</button></div>`,
         ]),
       );
-    pager(list, load, rows.length, offset);
+    pager(list, load, page.total, offset);
   }
   bindForm(form, () => load());
   click(root, "[data-new-bean]", () => beanEditor(null, refresh));

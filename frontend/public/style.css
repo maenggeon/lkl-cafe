@@ -213,6 +213,16 @@ hr {
   font-size: 0.82rem;
   padding: 0.4rem 0.7rem;
 }
+#auth .account-link {
+  color: var(--muted);
+  font-size: 0.86rem;
+  padding: 0.4rem 0.2rem;
+}
+#auth .account-link:hover,
+#auth .account-link.on {
+  color: var(--accent);
+  text-decoration: underline;
+}
 main {
   max-width: 1240px;
   margin: auto;
@@ -391,6 +401,38 @@ footer {
   min-width: 100px;
   max-width: 240px;
 }
+.bean-filters {
+  display: block;
+}
+.bean-search-row {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.bean-search-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  flex: 1 1 500px;
+  min-width: 0;
+}
+.bean-search-fields label {
+  min-width: 0;
+  max-width: none;
+}
+.bean-advanced {
+  margin-top: 1rem;
+}
+.bean-advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  max-width: 840px;
+}
+.bean-filters .bean-advanced-fields label {
+  max-width: none;
+}
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -401,6 +443,26 @@ footer {
 }
 .full {
   grid-column: 1/-1;
+}
+.address-search-action {
+  display: flex;
+  align-items: end;
+}
+.address-search-action button {
+  width: 100%;
+}
+.postcode-search {
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.postcode-search .section-head {
+  margin-bottom: 0.5rem;
+}
+.postcode-frame {
+  width: 100%;
+  height: 420px;
+  min-height: 350px;
 }
 .panel {
   margin-top: 1.5rem;
@@ -485,9 +547,18 @@ table button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.3rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin: 1.6rem 0;
   font-size: 0.85rem;
+}
+.pager button {
+  min-width: 2.5rem;
+  padding: 0.4rem 0.6rem;
+}
+.pager span {
+  min-width: 3rem;
+  text-align: center;
 }
 .empty {
   text-align: center;
@@ -691,6 +762,9 @@ pre {
   .filters label {
     max-width: none;
     flex-basis: calc(50% - 1rem);
+  }
+  .bean-search-fields {
+    grid-template-columns: minmax(0, 2fr) minmax(105px, 1fr);
   }
   dialog {
     padding: 1rem;

@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
-from flask import request
+from flask import jsonify, request
 
 
 class APIError(Exception):
@@ -62,6 +62,12 @@ def boolean(value, name):
 def pagination():
     return (integer(request.args.get('limit', '20'), 'limit', 1, 100),
             integer(request.args.get('offset', '0'), 'offset', 0))
+
+
+def paginated(rows, total):
+    response = jsonify(rows)
+    response.headers['X-Total-Count'] = str(total)
+    return response
 
 
 def date_filter(column):

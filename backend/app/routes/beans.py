@@ -2,12 +2,21 @@ from flask import Blueprint, jsonify, request
 
 from ..auth_utils import wholesale_allowed
 from ..db import query_all, query_one
-from ..validation import APIError, choice, decimal, pagination
+from ..validation import APIError, choice, decimal, paginated, pagination
 
 bp = Blueprint('beans', __name__)
 PUBLIC_COLS = ['id','bean_code','name','country','region','variety','process','roast_level',
                'flavor_note','description','image_url','price_per_g','is_soldout','status','created_at']
 SORTS = {'latest':'id DESC','price_asc':'price_per_g ASC,id','price_desc':'price_per_g DESC,id','name':'name,id'}
+
+
+@bp.get('/beans/filters')
+def bean_filters():
+    rows = query_all("SELECT DISTINCT roast_level,process FROM Bean WHERE status <> 'ENDED'")
+    return jsonify(
+        roast_levels=sorted({row['roast_level'] for row in rows if row['roast_level']}),
+        processes=sorted({row['process'] for row in rows if row['process']}),
+    )
 
 
 @bp.get('/beans')
@@ -33,9 +42,11 @@ def list_beans():
     sort = choice(request.args.get('sort','latest'),'sort',SORTS)
     cols = PUBLIC_COLS + (['biz_price_per_g'] if wholesale_allowed() else [])
     limit, offset = pagination()
-    rows = query_all('SELECT '+','.join(cols)+' FROM Bean WHERE '+' AND '.join(clauses)+f' ORDER BY {SORTS[sort]} LIMIT %s OFFSET %s',
+    where = ' WHERE '+' AND '.join(clauses)
+    rows = query_all('SELECT '+','.join(cols)+' FROM Bean'+where+f' ORDER BY {SORTS[sort]} LIMIT %s OFFSET %s',
                      (*args, limit, offset))
-    return jsonify(rows)
+    total = query_one('SELECT COUNT(*) AS total FROM Bean'+where,args)['total']
+    return paginated(rows,total)
 
 
 @bp.get('/beans/<int:bean_id>')

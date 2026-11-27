@@ -8,7 +8,7 @@ from flask import Blueprint, jsonify, request, session
 
 from ..auth_utils import login_required, wholesale_allowed
 from ..db import execute, query_all, query_one, transaction
-from ..validation import APIError, body, choice, integer, pagination, text
+from ..validation import APIError, body, choice, integer, paginated, pagination, text
 from .pricing import quote
 
 bp = Blueprint('orders', __name__)
@@ -63,9 +63,11 @@ def create_order():
 @login_required
 def list_orders():
     limit,offset = pagination()
-    return jsonify(query_all('''SELECT id,order_no,order_status,total_amount,pay_method,ordered_at
+    rows = query_all('''SELECT id,order_no,order_status,total_amount,pay_method,ordered_at
                                 FROM Orders WHERE member_id=%s ORDER BY ordered_at DESC,id DESC LIMIT %s OFFSET %s''',
-                              (session['member_id'],limit,offset)))
+                     (session['member_id'],limit,offset))
+    total = query_one('SELECT COUNT(*) AS total FROM Orders WHERE member_id=%s',(session['member_id'],))['total']
+    return paginated(rows,total)
 
 
 def order_detail(order_id, admin=False):
