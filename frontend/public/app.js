@@ -40,7 +40,8 @@ function header() {
   $("#nav").innerHTML = Object.entries(names)
     .filter(
       ([k]) =>
-        !(["cart", "orders", "account", "admin"].includes(k) && !state.user) &&
+        k !== "account" &&
+        !(["cart", "orders", "admin"].includes(k) && !state.user) &&
         !(k === "admin" && state.user?.member_type !== "ADMIN"),
     )
     .map(
@@ -49,7 +50,7 @@ function header() {
     )
     .join("");
   $("#auth").innerHTML = state.user
-    ? `<span class="muted">${esc(state.user.name)}님</span><button class="ghost" data-logout>로그아웃</button>`
+    ? `<a class="account-link${current === "account" ? " on" : ""}" href="#account" ${current === "account" ? 'aria-current="page"' : ""}>${esc(state.user.name)}님</a><button class="ghost" data-logout>로그아웃</button>`
     : '<button class="ghost" data-login>로그인</button><button data-register>회원가입</button>';
 }
 let pageVersion = 0;
