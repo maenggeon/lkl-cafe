@@ -37,7 +37,6 @@ export async function renderCart(el) {
     heading(
       "YOUR BLEND BAG",
       "장바구니",
-      "주문 시점의 판매 상태와 회원 가격을 다시 확인합니다.",
     ) +
     (cart.items.length
       ? `<div class="cart-layout"><div class="stack">${cart.items
@@ -113,7 +112,6 @@ export async function renderOrders(el) {
     heading(
       "ORDER HISTORY",
       "주문 내역",
-      "주문 당시의 배합과 가격, 배송지를 확인하세요.",
     ) + "<div data-orders></div>";
   const list = $("[data-orders]", el);
   async function load(offset = 0) {
@@ -246,7 +244,6 @@ export async function renderAccount(el) {
     heading(
       "MY ROASTERY",
       "마이페이지",
-      `${user.name}님, 오늘도 취향에 맞는 커피를 만나보세요.`,
     ) +
     `<div class="account-grid"><section class="card"><h2>내 정보 ${tag(user.member_type)}</h2><p class="muted">아이디 ${esc(user.login_id)}</p><form id="profile-form" class="form-grid single">${field("이름", "name", user.name, { required: true, max: 20 })}${field("연락처", "phone", user.phone, { required: true, max: 20, type: "tel" })}${field("이메일", "email", user.email, { required: true, max: 50, type: "email" })}<p class="form-error full" role="alert"></p><button type="submit">내 정보 저장</button></form></section><section class="card"><h2>비밀번호 변경</h2><form id="password-form" class="form-grid single">${field("현재 비밀번호", "current_password", "", { type: "password", required: true, autocomplete: "current-password", max: 128 })}${field("새 비밀번호 (8자 이상)", "password", "", { type: "password", required: true, autocomplete: "new-password", min: 8, max: 128 })}<p class="form-error full" role="alert"></p><button type="submit">비밀번호 변경</button></form></section></div><section class="panel"><div class="section-head"><h2>배송지 관리</h2><button data-add-address>배송지 추가</button></div><div class="grid">${addresses.length ? addresses.map((a) => `<article class="card"><h3>${esc(a.name)} ${a.is_default ? '<span class="tag">기본 배송지</span>' : ""}</h3><p>${esc(a.receiver)} · ${esc(a.phone)}</p><p>[${esc(a.postcode)}] ${esc(a.addr)}</p><div class="actions"><button class="ghost" data-edit-address="${a.id}">배송지 수정</button>${!a.is_default ? `<button class="ghost" data-default-address="${a.id}">기본으로 지정</button>` : ""}<button class="link danger" data-delete-address="${a.id}">삭제</button></div></article>`).join("") : empty("등록된 배송지가 없습니다.")}</div></section>${user.business ? `<section class="card"><h2>사업자 정보 ${tag(user.business.approval_status)}</h2>${user.business.reject_reason ? `<p class="err">반려 사유: ${esc(user.business.reject_reason)}</p>` : ""}<p class="muted">사업자 정보를 수정하면 승인 대기로 변경되며 재승인 전까지 일반 가격이 적용됩니다.</p><form id="business-form" class="form-grid">${field("사업자등록번호", "biz_reg_no", user.business.biz_reg_no, { required: true, max: 20 })}${field("상호명", "biz_name", user.business.biz_name, { required: true, max: 100 })}${field("대표자명", "ceo_name", user.business.ceo_name, { required: true, max: 50 })}<p class="form-error full" role="alert"></p><button type="submit">사업자 정보 재신청</button></form></section>` : ""}<details class="panel"><summary>회원 탈퇴</summary><p>탈퇴하면 로그인할 수 없고 공개 레시피는 비공개로 바뀝니다. 주문과 좋아요 이력은 유지됩니다.</p><button class="danger ghost" data-withdraw>회원 탈퇴 진행</button></details>`;
   bindForm($("#profile-form", el), async (d) => {

@@ -50,7 +50,6 @@ export async function renderAdmin(el) {
     heading(
       "ROASTERY OPERATIONS",
       "관리자",
-      "승인, 상품, 주문과 매출을 한곳에서 관리합니다.",
     ) +
     `<nav class="tabs" aria-label="관리자 메뉴">${Object.entries(tabs)
       .map(

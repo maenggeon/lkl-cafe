@@ -35,7 +35,6 @@ export async function renderBeans(el) {
     heading(
       "ROASTERY COLLECTION",
       "오늘의 원두를 만나보세요",
-      "산지의 개성과 로스팅의 깊이. 취향에 맞는 원두로 블렌드를 만들어 보세요.",
     ) +
     `<form class="filters bean-filters" id="bean-filter"><div class="bean-search-row"><div class="bean-search-fields">${field("검색", "q")}${select(
       "정렬",
@@ -107,7 +106,6 @@ export async function renderRecipes(el) {
     heading(
       "BLEND COMMUNITY",
       "취향을 나누는 블렌딩 레시피",
-      "원두 2개 이상의 배합으로 나만의 맛을 만들어 보세요.",
       `<button data-new-recipe>레시피 만들기</button>`,
     ) +
     `<form class="filters" id="recipe-filter">${field("제목·설명 검색", "q")}${select(

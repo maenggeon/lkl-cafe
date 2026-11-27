@@ -50,8 +50,8 @@ export const query = (data) => {
   });
   return p.toString();
 };
-export const heading = (eyebrow, title, description = "", action = "") =>
-  `<div class="page-heading"><div><p class="eyebrow">${esc(eyebrow)}</p><h1>${esc(title)}</h1>${description ? `<p class="muted">${esc(description)}</p>` : ""}</div><div class="actions">${action}</div></div>`;
+export const heading = (eyebrow, title, action = "") =>
+  `<div class="page-heading"><div><p class="eyebrow">${esc(eyebrow)}</p><h1>${esc(title)}</h1></div><div class="actions">${action}</div></div>`;
 export const field = (title, name, value = "", options = {}) => {
   const {
     type = "text",
