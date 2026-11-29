@@ -1,0 +1,339 @@
+{
+  "mode": "on1",
+  "repetitions": 15,
+  "recipe": [
+    {
+      "ui_ms": 62.19999998807907,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 27.599999964237213
+        }
+      ]
+    },
+    {
+      "ui_ms": 55.80000001192093,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 24.80000001192093
+        }
+      ]
+    },
+    {
+      "ui_ms": 64.30000001192093,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 36.60000002384186
+        }
+      ]
+    },
+    {
+      "ui_ms": 55.10000002384186,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 30.19999998807907
+        }
+      ]
+    },
+    {
+      "ui_ms": 60.69999998807907,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 39.200000047683716
+        }
+      ]
+    },
+    {
+      "ui_ms": 62.19999998807907,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 26.400000035762787
+        }
+      ]
+    },
+    {
+      "ui_ms": 59.10000002384186,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 26.69999998807907
+        }
+      ]
+    },
+    {
+      "ui_ms": 56.89999997615814,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 28.400000035762787
+        }
+      ]
+    },
+    {
+      "ui_ms": 57.80000001192093,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 32.5
+        }
+      ]
+    },
+    {
+      "ui_ms": 60.39999997615814,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 29.69999998807907
+        }
+      ]
+    },
+    {
+      "ui_ms": 55.89999997615814,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 33.700000047683716
+        }
+      ]
+    },
+    {
+      "ui_ms": 57.700000047683716,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 30.400000035762787
+        }
+      ]
+    },
+    {
+      "ui_ms": 60.09999996423721,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 30.69999998807907
+        }
+      ]
+    },
+    {
+      "ui_ms": 59.799999952316284,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 33.19999998807907
+        }
+      ]
+    },
+    {
+      "ui_ms": 59.30000001192093,
+      "resources": [
+        {
+          "path": "/api/recipes",
+          "duration_ms": 31.399999976158142
+        }
+      ]
+    }
+  ],
+  "admin_sales_screen": [
+    {
+      "ui_ms": 638.6000000238419,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 68.5
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 631.7000000476837
+        }
+      ]
+    },
+    {
+      "ui_ms": 577,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 64.39999997615814
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 573
+        }
+      ]
+    },
+    {
+      "ui_ms": 562.8000000119209,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 66.80000001192093
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 557.6999999880791
+        }
+      ]
+    },
+    {
+      "ui_ms": 556.5,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 65.19999998807907
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 551.5999999642372
+        }
+      ]
+    },
+    {
+      "ui_ms": 551.2000000476837,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 65
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 545.8999999761581
+        }
+      ]
+    },
+    {
+      "ui_ms": 570.5,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 68.09999996423721
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 566.3999999761581
+        }
+      ]
+    },
+    {
+      "ui_ms": 556.0999999642372,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 65.60000002384186
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 552.2000000476837
+        }
+      ]
+    },
+    {
+      "ui_ms": 581.9000000357628,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 69.89999997615814
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 576.7999999523163
+        }
+      ]
+    },
+    {
+      "ui_ms": 569.6999999880791,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 62.30000001192093
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 565.9000000357628
+        }
+      ]
+    },
+    {
+      "ui_ms": 664.7999999523163,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 70
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 660.0999999642372
+        }
+      ]
+    },
+    {
+      "ui_ms": 520.8000000119209,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 63.39999997615814
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 516
+        }
+      ]
+    },
+    {
+      "ui_ms": 566.4000000357628,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 59.5
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 560
+        }
+      ]
+    },
+    {
+      "ui_ms": 573.1999999880791,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 87.39999997615814
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 568.5999999642372
+        }
+      ]
+    },
+    {
+      "ui_ms": 604.5,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 63.60000002384186
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 600.5
+        }
+      ]
+    },
+    {
+      "ui_ms": 554.1000000238419,
+      "resources": [
+        {
+          "path": "/api/admin/stats/sales",
+          "duration_ms": 60.10000002384186
+        },
+        {
+          "path": "/api/admin/stats/popular",
+          "duration_ms": 549.6000000238419
+        }
+      ]
+    }
+  ],
+  "errors": []
+}
